@@ -101,6 +101,22 @@ fichier public `data.generated.js`. Mise en service : exécuter **une seule fois
 ## Tester les formulaires sans prévenir toute l'équipe (ajouté le 27/11/2026)
 - `{ test: true }` + en-tête `Authorization: Bearer <session admin>` sur `POST /api/devis` et `POST /api/demande` (api/_lib/testMode.js) : la copie « restaurant » part seulement à l'admin qui teste, pas de push, devis numéroté `TEST-…` (le compteur DEV n'avance pas). Sans session admin : refusé (403). Supprimer ensuite les lignes TEST dans Supabase.
 
+## Photos : relais /media/ (ajouté le 01/12/2026, pour rester sur l'offre gratuite Supabase)
+- Problème constaté le 23/11/2026 : 44 photos PNG d'environ 2,2 Mo servies directement par Supabase → « Cached Egress »
+  à 112 % du quota gratuit (5 Go/mois), délai de grâce jusqu'au 23/12/2026.
+- `lib/mediaRelay.js` : dans les données PUBLIQUES (data.generated.js, accueil, llms.txt), les adresses
+  `…supabase.co/storage/v1/object/public/site-images/<fichier>` deviennent `<SITE_URL>/media/site-images/<fichier>`.
+  La route `/media/site-images/:file` (server.js) récupère la photo chez Supabase une seule fois, la convertit en WebP
+  1200 px (module `sharp`, dépendance FACULTATIVE) et la garde sur le disque (`MEDIA_CACHE_DIR`, par défaut le dossier
+  temporaire), avec un cache navigateur d'un an. Navigateur sans WebP → photo d'origine. Supabase injoignable →
+  redirection vers la photo Supabase. L'admin lit Supabase directement : rien ne change dans les données enregistrées.
+- `/healthz` affiche `mediaRelay: { enabled, webp }` ; `webp:false` = `sharp` non installé sur l'hébergeur (le relais
+  marche quand même, photos non allégées).
+- Interrupteur sans code : `MEDIA_RELAY=off` dans Hostinger puis redéployer → retour exact à l'ancien fonctionnement.
+- Admin : `public/admin/image-optimize.js` allège chaque photo AVANT l'envoi (WebP 1200 px, qualité 0,8 ; GIF non
+  touchés ; en cas d'échec, l'original part) et les envois portent `cacheControl: "31536000"` (noms de fichiers uniques).
+- Les PDF de Noël (espace `site-docs`) ne passent PAS par le relais.
+
 ## Déploiement
 Hébergeur : Hostinger (application Node.js), déploiement depuis GitHub. **Aucun environnement de test en
 ligne** : tout `push` sur la branche déployée part en production après un redéploiement.

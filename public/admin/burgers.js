@@ -269,6 +269,7 @@
   }
 
   async function uploadOne(file) {
+    if (window.adminOptimizeImage) file = await window.adminOptimizeImage(file); // photo allégée (image-optimize.js)
     const ext = EXT_BY_TYPE[file.type];
     if (!ext) throw new Error("« " + file.name + " » : format non pris en charge. Utilisez JPG, PNG, WebP ou GIF.");
     if (file.size > MAX_IMAGE_BYTES) throw new Error("« " + file.name + " » : image trop lourde (8 Mo maximum).");
@@ -276,7 +277,7 @@
     const path = crypto.randomUUID() + "." + ext;
     const { error } = await window.adminAuth.supabase.storage
       .from(IMAGE_BUCKET)
-      .upload(path, file, { contentType: file.type, upsert: false });
+      .upload(path, file, { contentType: file.type, upsert: false, cacheControl: "31536000" });
     if (error) throw new Error("« " + file.name + " » : " + error.message);
 
     const { data } = window.adminAuth.supabase.storage.from(IMAGE_BUCKET).getPublicUrl(path);

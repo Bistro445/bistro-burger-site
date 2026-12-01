@@ -12,6 +12,7 @@ const { buildConfigFiles } = require("./lib/siteData");
 const blogSeo = require("./lib/blogSeo");
 const blogViews = require("./lib/blogViews");
 const aiSeo = require("./lib/aiSeo");
+const mediaRelay = require("./lib/mediaRelay");
 
 const PUBLIC_DIR = path.join(__dirname, "public");
 // Les pages HTML du site sont hors de public/ : Hostinger sert directement le contenu de public/
@@ -154,6 +155,7 @@ app.get("/healthz", (req, res) =>
     processStartedAt: PROCESS_STARTED_AT,
     lastDataRefresh: siteData.getLastBuildAt(),
     lastDataError: siteData.getLastError() ? siteData.getLastError().message : null,
+    mediaRelay: { enabled: mediaRelay.enabled(), webp: mediaRelay.hasSharp() },
   })
 );
 
@@ -302,6 +304,9 @@ app.get("/noel/:file", async (req, res, next) => {
   res.setHeader("Cache-Control", "no-cache");
   return res.redirect(302, target);
 });
+
+// Photos de l'admin relayées et allégées par le serveur (voir lib/mediaRelay.js).
+app.get(mediaRelay.ROUTE_PREFIX + ":file", mediaRelay.handler);
 
 app.use("/assets", express.static(path.join(PUBLIC_DIR, "assets"), { maxAge: "1d", dotfiles: "ignore" }));
 app.use(express.static(PAGES_DIR, { dotfiles: "ignore" }));
