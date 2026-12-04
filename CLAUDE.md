@@ -117,6 +117,19 @@ fichier public `data.generated.js`. Mise en service : exécuter **une seule fois
   touchés ; en cas d'échec, l'original part) et les envois portent `cacheControl: "31536000"` (noms de fichiers uniques).
 - Les PDF de Noël (espace `site-docs`) ne passent PAS par le relais.
 
+## Plat du jour express (admin, ajouté en décembre 2026)
+- Rubrique `public/admin/platdujour-express.js` : on écrit le plat et son prix, on clique « Publier ». Pendant la frappe, des règles simples (sans IA, sans clé) écrivent la phrase,
+  l'aperçu et la story 1080 × 1920 (3 modèles ; sur téléphone le partage s'ouvre après la publication). « Publier » écrit la même clé
+  `plat_du_jour` que la rubrique « Plat du jour » (`/api/admin/content`). Nom et prix obligatoires, relecture après envoi,
+  refus si le plat a été modifié ailleurs entre-temps, bouton « Remettre la version précédente » (gardée dans le navigateur).
+- Descriptions automatiques : `public/admin/platdujour-descriptions.js` (phrases par plat, à compléter là). N'y écrire que ce qui est vrai par
+  définition du plat : jamais d'origine, de « fait maison », d'allergène ni d'ingrédient non écrit par la personne.
+- Deux cases : le plat, et les suggestions (une par ligne). Case du plat vide + plat en ligne daté du jour : il reste et la suggestion s'ajoute.
+- Au moins une suggestion est exigée : sans suggestion, l'accueil montre son texte de secours (burger et prix périmés).
+- Pas de programmation : publier un plat daté d'un autre jour remplace tout de suite celui en ligne (l'admin l'indique).
+- `/admin/#express` ouvre la rubrique ; `/admin/#express=<base64url de {plats, date, questions}>` l'ouvre préremplie (page
+  Claude privée qui rédige le texte). Un lien ne publie jamais : il faut être connecté et cliquer sur « Publier ».
+
 ## Déploiement
 Hébergeur : Hostinger (application Node.js), déploiement depuis GitHub. **Aucun environnement de test en
 ligne** : tout `push` sur la branche déployée part en production après un redéploiement.

@@ -1,0 +1,944 @@
+"use strict";
+/* Rubrique « Plat du jour express » : on écrit le plat en vrac, la fiche du site et la story se préparent
+   ensemble, puis on publie. Aucune IA et aucune clé ici : la mise en forme est faite par des règles simples.
+   Un lien /admin/#express=<données> (fabriqué par la page Claude « Plat du jour express ») ouvre la rubrique
+   déjà remplie ; rien n'est jamais publié sans un clic sur « Publier ». */
+(() => {
+  const API_URL = "/api/admin/content";
+  const DRAFT_KEY = "platdujour-express";
+  const UNDO_KEY = "platdujour-express-annuler";
+  const INCOMING_KEY = "bb-admin-express-incoming";
+  const MODEL_KEY = "bb-admin-express-modele";
+  const view = document.getElementById("pdjexpress-view");
+  if (!view) return;
+
+  /* ---------- Lien entrant ---------- */
+  (function readLink() {
+    const m = window.location.hash.match(/^#express(?:=([\w-]+))?$/);
+    if (!m) return;
+    // Gardé le temps de la connexion, puis retiré de l'adresse.
+    try { if (m[1]) sessionStorage.setItem(INCOMING_KEY, m[1]); } catch {}
+    history.replaceState(null, "", window.location.pathname + window.location.search);
+    window.adminStartSection = "pdjexpress";
+  })();
+
+  function takeIncoming() {
+    let raw = null;
+    try {
+      raw = sessionStorage.getItem(INCOMING_KEY);
+      sessionStorage.removeItem(INCOMING_KEY);
+    } catch {}
+    if (!raw) return null;
+    try {
+      const bin = atob(raw.replace(/-/g, "+").replace(/_/g, "/"));
+      const json = JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0))));
+      const plats = (Array.isArray(json.plats) ? json.plats : []).slice(0, 6).map((x) => {
+        const p = emptyDish();
+        for (const k in p) p[k] = String(x && x[k] != null ? x[k] : "").trim().slice(0, 400);
+        p.surPlace = cleanPrice(p.surPlace);
+        p.emporter = cleanPrice(p.emporter);
+        return p;
+      });
+      if (!plats.length || !plats[0].titre) return null;
+      return {
+        plats,
+        date: /^\d{4}-\d{2}-\d{2}$/.test(json.date || "") ? json.date : "",
+        questions: (Array.isArray(json.questions) ? json.questions : []).slice(0, 5).map((q) => String(q).slice(0, 200)),
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  /* ---------- Petits outils ---------- */
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, props, ...kids) => {
+    const node = Object.assign(document.createElement(tag), props || {});
+    node.append(...kids);
+    return node;
+  };
+  const emptyDish = () => ({ titre: "", accompagnement: "", description: "", surPlace: "", emporter: "", horaire: "" });
+  const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+  const pad2 = (n) => String(n).padStart(2, "0");
+  const iso = (d) => d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
+  const today = () => iso(new Date());
+  const isToday = () => !state.date || state.date === today();
+  function dateFr(value) {
+    if (!value) return "";
+    return cap(new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long" }).format(new Date(value + "T12:00:00")));
+  }
+  // « 16.9 », « 16,90 € » → « 16,90 » ; « 17 » → « 17 »
+  function cleanPrice(value) {
+    const m = String(value || "").replace(/\s/g, "").match(/^(\d{1,3})(?:[.,€](\d{1,2}))?€?$/);
+    if (!m) return "";
+    return m[2] && Number(m[2]) ? m[1] + "," + m[2].padEnd(2, "0") : m[1];
+  }
+  function priceText(p) {
+    const a = cleanPrice(p.surPlace);
+    const b = cleanPrice(p.emporter);
+    if (a && b) return a + " € sur place · " + b + " € à emporter";
+    if (a) return a + " €";
+    return b ? b + " € à emporter" : "";
+  }
+  const badPrice = (p) => ["surPlace", "emporter"].some((k) => p[k].trim() && !cleanPrice(p[k]));
+  const same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+  /* ---------- Mise en forme sans IA ---------- */
+  const DAYS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
+  const SIDES = "frites|pur[ée]e|riz|semoule|gratin|salade|l[ée]gumes|pommes|p[âa]tes|tagliatelles|haricots|ratatouille|polenta|[ée]cras[ée]|crudit[ée]|m[ée]li-m[ée]lo|taboul[ée]|boulgour|quinoa|potatoes|wedges";
+  const LINKS = /^(?:de|du|des|et|aux?|[àa]|la|le|les|en|sur|fa[çc]on|avec)$/i;
+
+  function parseDish(text) {
+    const p = emptyDish();
+    let t = " " + text.replace(/[«»“”"]/g, " ").replace(/\s+/g, " ").replace(/[\s.,;:]+$/, "").trim() + " ";
+    const take = (re, fn) => { t = t.replace(re, (...a) => { fn(...a); return " "; }); };
+    // « 14h », « 14h30 » ; dans « jusqu'à 14h 16 sur place », le 16 est un prix, pas des minutes.
+    const hour = "(\\d{1,2}\\s?h(?:[0-5]\\d)?)(?!\\d)";
+    const tidy = (h) => h.replace(/\s/g, "");
+    take(/(?:servie?s?\s+)?ce (midi|soir)(?=[\s,.;]|$)/i, (m, a) => { p.horaire = "Servi ce " + a.toLowerCase(); });
+    take(new RegExp("(?:servie?s?\\s+)?(?:de\\s+)?" + hour + "\\s*(?:[àa]|-)\\s*" + hour, "i"), (m, a, b) => { p.horaire = "Servi de " + tidy(a) + " à " + tidy(b); });
+    take(new RegExp("(?:servie?s?\\s+)?(jusqu['’]?\\s?[àa]|[àa] partir de)\\s*" + hour, "i"), (m, a, b) => {
+      p.horaire = "Servi " + (/jusqu/i.test(a) ? "jusqu’à " : "à partir de ") + tidy(b);
+    });
+
+    const num = "(\\d{1,3}(?:\\s?[€.,]\\s?\\d{1,2}(?!\\d))?)\\s*(?:€|euros?)?\\s*";
+    take(new RegExp(num + "(?:en\\s+)?sur place", "i"), (m, n) => { p.surPlace = cleanPrice(n); });
+    take(new RegExp(num + "(?:[àa] |en )?emporter", "i"), (m, n) => { p.emporter = cleanPrice(n); });
+    if (!p.surPlace && !p.emporter) {
+      let found = false;
+      t = t.replace(/(\d{1,3}(?:[.,]\d{1,2})?)\s*(?:€\s?(\d{2})(?!\d)|€|euros?)/i, (m, n, c) => {
+        found = true;
+        p.surPlace = cleanPrice(c ? n + "," + c : n);
+        return " ";
+      });
+      if (!found) t = t.replace(/[\s,;:]+(\d{1,3}(?:[.,]\d{1,2})?)[\s.,;:]*$/, (m, n) => { p.surPlace = cleanPrice(n); return " "; });
+    }
+
+    // Écrit vite sur un téléphone : « d agneau » → « d'agneau ».
+    t = t.replace(/(\s)([dlDL]|[qQ]u) (?=[aeiouyhâàéèêîôûAEIOUYHÉ])/g, "$1$2'");
+    // Sans virgule : « … d'agneau sauce tahini méli-mélo de crudités frites maison » → la sauce et chaque garniture
+    // sont séparées du nom du plat (« frites de patates douces », « pommes frites » restent entières).
+    const words = t.trim().split(" ");
+    const loose = (i) => !LINKS.test(words[i - 1]) && !/[,;]$/.test(words[i - 1]);
+    let sides = 0;
+    for (let i = 2; i < words.length; i++) {
+      if (/^(?:sauce|cr[èe]me)$/i.test(words[i]) && loose(i) && !sides) words[i - 1] += ",";
+      else if (i >= 3 - sides * 3 && new RegExp("^(?:" + SIDES + ")s?$", "i").test(words[i]) && loose(i) && !/^pommes?$/i.test(words[i - 1])) {
+        words[i - 1] += ",";
+        sides++;
+      }
+    }
+    t = words.join(" ").replace(/\s+(?:(?:servie?s?|accompagn[ée]e?s?)\s+(?:avec|de|d['’])|avec)\s+/i, ", ");
+
+    const parts = t.split(/[,;]/)
+      .map((s) => s.replace(/^[\s.:\-·/+]+|[\s.:\-·/+]+$/g, "").replace(/^et\s+/i, ""))
+      .filter((s) => s && !/^(et|ou|[àa])$/i.test(s));
+    let title = parts.shift() || "";
+    if (parts[0] && /^(sauce|cr[èe]me|jus)(?=\s|$)/i.test(parts[0])) title += ", " + parts.shift();
+    p.titre = cap(title);
+    const rest = cap(parts.join(", "));
+    if (rest.length <= 60) p.accompagnement = rest;
+    p.description = window.PlatDescriptions.write(p.titre, rest);
+    return p;
+  }
+
+  // Case des suggestions : une par ligne ; une ligne sans nom (un prix seul) complète la précédente.
+  function suggestionLines(text) {
+    const lines = [];
+    text.split("\n").forEach((raw) => {
+      const line = raw.replace(/^\s*(?:[-•*]\s*|\d[.)]\s+)?(?:suggestions?\b\s*(?:du jour|\d(?=\s*:))?\s*:?\s*)?/i, "").trim();
+      if (!line) return;
+      if (lines.length && !parseDish(line).titre) lines[lines.length - 1] += ", " + line;
+      else lines.push(line);
+    });
+    return lines;
+  }
+  // « sources » garde le texte de chaque plat : une fiche corrigée n'est refaite que si son texte change.
+  function parseAll(text, sugText) {
+    let date = "";
+    const blocks = text.trim().split(/(?:^|[\n.,;])\s*suggestions?\b\s*(?:du jour|\d+)?\s*:?[ \t]*/i);
+    let main = blocks[0].replace(/^\s*(?:pdj|plats? du jour)\b\s*:?\s*/i, "");
+    main = main.replace(new RegExp("^\\s*(?:(?:de|du|pour)\\s+)?(aujourd['’]hui|demain|" + DAYS.join("|") + ")\\b(?:\\s+(\\d{1,2})(?!\\s*(?:€|euros|h)))?(?:\\s+(?:d[ée]cembre|janvier|f[ée]vrier|mars|avril|mai|juin|juillet|ao[ûu]t|septembre|octobre|novembre))?\\s*:?\\s*", "i"), (m, word) => {
+      const d = new Date();
+      const w = word.toLowerCase();
+      if (w === "demain") d.setDate(d.getDate() + 1);
+      else if (DAYS.includes(w)) d.setDate(d.getDate() + ((DAYS.indexOf(w) - d.getDay() + 7) % 7));
+      date = iso(d);
+      return "";
+    });
+    const extras = [];
+    blocks.slice(1).forEach((block) => {
+      const lines = block.split("\n").map((s) => s.trim()).filter(Boolean);
+      const isList = lines.length > 1 && lines.every((s) => /^[-•*]/.test(s) || /\d/.test(s));
+      (isList ? lines : [lines.join(", ")]).forEach((s) => { if (s) extras.push(s.replace(/^[-•*]\s*/, "")); });
+    });
+    const mainLines = main.split("\n").map((s) => s.trim()).filter(Boolean).join(", ");
+    const sources = [{ t: mainLines }, ...extras.map((t) => ({ t })), ...suggestionLines(sugText).map((t) => ({ t, box: true }))];
+    return { plats: sources.map((s) => parseDish(s.t)), sources, date };
+  }
+
+  /* ---------- Données du site ---------- */
+  function normalize(value) {
+    const v = value || {};
+    const pick = (x, keys) => keys.reduce((o, k) => { o[k] = String((x && x[k]) || ""); return o; }, {});
+    const list = Array.isArray(v.suggestions) ? v.suggestions : v.suggestion ? [v.suggestion] : [];
+    return {
+      plat: pick(v.plat, ["label", "date", "horaire", "title", "description", "price"]),
+      suggestions: list.map((s) => pick(s, ["label", "title", "description", "price"])),
+    };
+  }
+  const sign = (value) => JSON.stringify(normalize(value));
+
+  async function apiGet() {
+    const headers = await window.adminAuth.authHeader();
+    const res = await fetch(API_URL + "?key=plat_du_jour", { headers, cache: "no-store" });
+    if (!res.ok) throw new Error(res.status === 401 ? "Votre session a expiré. Reconnectez-vous, votre texte est gardé." : "Le site ne répond pas. Vérifiez la connexion et réessayez.");
+    return normalize((await res.json()).value);
+  }
+  async function apiSave(value) {
+    const headers = await window.adminAuth.authHeader();
+    const res = await fetch(API_URL, {
+      method: "PUT",
+      headers: Object.assign({ "Content-Type": "application/json" }, headers),
+      body: JSON.stringify({ key: "plat_du_jour", value }),
+    });
+    if (!res.ok) throw new Error(res.status === 401 ? "Votre session a expiré. Reconnectez-vous, votre texte est gardé." : "L'enregistrement a échoué. Réessayez.");
+    if ((await res.json()).deployTriggered === false) {
+      throw new Error("Enregistré, mais le site met un peu plus de temps à se mettre à jour. Vérifiez la page d'accueil dans 5 minutes.");
+    }
+    // Relecture : on n'annonce « en ligne » que si le site a bien gardé ce qu'on a envoyé.
+    if (sign(await apiGet()) !== sign(value)) throw new Error("Le site n'affiche pas ce qui a été envoyé. Rouvrez la rubrique et vérifiez.");
+  }
+
+  /* ---------- État ---------- */
+  let state = null;
+  let draftTimer = null;
+  function saveDraft() {
+    clearTimeout(draftTimer);
+    draftTimer = setTimeout(() => {
+      window.AdminDrafts.save(DRAFT_KEY, {
+        texte: $("px-texte").value, sugs: $("px-sugs").value, plats: state.plats, sources: state.sources, mainLive: state.mainLive,
+        date: state.date, questions: state.questions, day: today(),
+      });
+    }, 500);
+  }
+  function say(id, text, kind) {
+    const box = $(id);
+    box.textContent = text || "";
+    box.hidden = !text;
+    box.className = kind === "ok" ? "password-success" : kind === "error" ? "login-error" : "dashboard-note";
+  }
+
+  const SKELETON =
+    '<button type="button" class="back-btn" id="px-back">‹ Retour</button>' +
+    "<h1>Plat du jour express</h1>" +
+    '<p class="dashboard-note">Écrivez le plat et son prix, puis « Publier ». Le texte et la story se font tout seuls.</p>' +
+    '<div class="px-grid"><div class="px-work"><section>' +
+    '<label class="px-label" for="px-texte">Le plat du jour</label>' +
+    '<textarea class="field" id="px-texte" rows="3" placeholder="blanquette de veau, riz et carottes, 16"></textarea>' +
+    '<div id="px-quick-zone" hidden><label class="px-label" for="px-quick">Il manque le prix du plat (€)</label><input class="field" id="px-quick" inputmode="decimal" placeholder="17"></div>' +
+    '<label class="px-label" for="px-sugs">Les suggestions (une par ligne)</label>' +
+    '<textarea class="field" id="px-sugs" rows="3" placeholder="risotto aux cèpes, 18&#10;pavé de saumon, purée, 18 sur place 16 à emporter"></textarea>' +
+    '<div id="px-msg" role="status" hidden></div>' +
+    '<ul class="px-questions" id="px-questions" hidden></ul>' +
+    '<div id="px-keep-zone" hidden><h3>Suggestions déjà en ligne</h3><div id="px-keep"></div></div>' +
+    '<p class="px-warn" id="px-date-warn" hidden></p>' +
+    '<button type="button" class="btn-primary px-btn" id="px-publish">Publier</button>' +
+    '<div id="px-pub-msg" role="status" hidden></div>' +
+    '<button type="button" class="btn-secondary px-btn" id="px-share" hidden>Partager la story</button>' +
+    '<button type="button" class="px-link" id="px-undo" hidden>Remettre la version précédente en ligne</button>' +
+    '<button type="button" class="px-link" id="px-live">Partir du plat déjà en ligne</button>' +
+    '<button type="button" class="px-link" id="px-clear" hidden>Tout effacer</button>' +
+    "</section></div>" +
+    '<aside class="px-result" id="px-result" hidden><section><h2>La story</h2>' +
+    '<div class="px-tabs" id="px-models" role="group" aria-label="Modèle de story"></div>' +
+    '<div class="px-tabs" id="px-tabs" role="group" aria-label="Plat affiché"></div>' +
+    '<div id="px-phrase-zone" hidden><label class="px-label" for="px-phrase">Phrase d\'annonce (facultatif)</label><input class="field" id="px-phrase" maxlength="34"></div>' +
+    '<canvas id="px-story" width="1080" height="1920" role="img" aria-label="Visuel de story du plat choisi"></canvas>' +
+    '<button type="button" class="btn-secondary px-btn" id="px-download">Enregistrer l\'image</button>' +
+    '<div id="px-img-msg" role="status" hidden></div></section>' +
+    '<section><h2>Sur le site</h2><div id="px-preview"></div></section></aside>' +
+    '<details class="px-details" id="px-details" hidden><summary>Corriger un détail ou ajouter une photo (facultatif)</summary>' +
+    '<label class="px-label" for="px-date">Date</label><input class="field" type="date" id="px-date">' +
+    '<label class="px-label" for="px-photo">Photo du plat pour la story (modèle Fond vert)</label>' +
+    '<input type="file" id="px-photo" accept="image/*">' +
+    '<div id="px-dishes"></div></details></div>';
+
+  /* ---------- Fiches ---------- */
+  const isAuto = (p) => p.description === window.PlatDescriptions.write(p.titre, p.accompagnement);
+  function field(i, key, label, hint, long) {
+    const id = "px-f" + i + "-" + key;
+    const input = el(long ? "textarea" : "input", { id, className: "field", value: state.plats[i][key] });
+    if (long) input.rows = 3;
+    if (key === "surPlace" || key === "emporter") input.inputMode = "decimal";
+    input.addEventListener("input", () => {
+      const p = state.plats[i];
+      const auto = key !== "description" && isAuto(p);
+      p[key] = input.value;
+      // La description automatique suit le nom et l'accompagnement ; un texte écrit à la main n'est jamais remplacé.
+      if (auto) {
+        p.description = window.PlatDescriptions.write(p.titre, p.accompagnement);
+        $("px-f" + i + "-description").value = p.description;
+      }
+      state.active = i;
+      refresh();
+    });
+    return el("div", {}, el("label", { htmlFor: id, className: "px-label", textContent: label + (hint ? " (" + hint + ")" : "") }), input);
+  }
+  function renderDishes() {
+    $("px-dishes").replaceChildren(...state.plats.map((p, i) => {
+      const head = el("div", { className: "px-dish-head" }, el("h3", { textContent: i ? "Suggestion " + i : "Plat du jour" }));
+      if (i) {
+        const rm = el("button", { type: "button", className: "icon-btn icon-btn-beige", textContent: "✕", title: "Retirer cette suggestion" });
+        rm.setAttribute("aria-label", "Retirer la suggestion " + i);
+        rm.addEventListener("click", () => {
+          state.plats.splice(i, 1);
+          state.active = 0;
+          const gone = state.sources.splice(i, 1)[0];
+          if (gone && gone.box) $("px-sugs").value = state.sources.filter((s) => s.box).map((s) => s.t).join("\n");
+          renderDishes();
+          refresh();
+        });
+        head.append(rm);
+      }
+      const box = el("div", { className: "px-dish" }, head,
+        field(i, "titre", "Nom du plat"),
+        field(i, "accompagnement", "Accompagnement", "seulement sur la story"),
+        field(i, "description", "Description", "", true),
+        el("div", { className: "px-prices", id: "px-prices" + i }, field(i, "surPlace", "Prix sur place", "€"), field(i, "emporter", "À emporter", "€")),
+        el("p", { className: "px-warn", id: "px-price-warn" + i, hidden: true }));
+      if (!i) box.append(field(i, "horaire", "Horaire", "facultatif"));
+      return box;
+    }));
+  }
+  // Une suggestion en ligne reprise dans une fiche n'est ni proposée ni publiée une deuxième fois.
+  const rewritten = (s) => state.plats.slice(1).some((p) => same(p.titre, s.title));
+  function renderKeep() {
+    $("px-keep").replaceChildren(...state.live.suggestions.map((s, i) => {
+      const box = el("input", { type: "checkbox", checked: !!state.keep[i] });
+      box.addEventListener("change", () => { state.keep[i] = box.checked; refresh(); });
+      return el("label", { className: "px-check" }, box, el("span", {}, "Garder « " + (s.title || "sans nom") + " »" + (s.price ? ", " + s.price : "")));
+    }));
+  }
+  // Par défaut : les suggestions en ligne restent si on n'en a pas écrit de nouvelles, ou si on en ajoute au plat déjà en ligne.
+  function defaultKeep() {
+    state.keep = state.live.suggestions.map(() => state.plats.length < 2 || state.mainLive);
+  }
+
+  function buildValue() {
+    const p = state.plats[0];
+    return {
+      plat: {
+        label: state.live.plat.label || "Plat du jour",
+        date: state.date || today(),
+        horaire: p.horaire.trim(),
+        title: p.titre.trim(),
+        description: p.description.trim(),
+        price: priceText(p),
+      },
+      suggestions: state.plats.slice(1).map((s) => ({
+        label: "Suggestion du jour", title: s.titre.trim(), description: s.description.trim(), price: priceText(s),
+      })).concat(state.live.suggestions.filter((s, i) => state.keep[i] && !rewritten(s))),
+    };
+  }
+  function problem() {
+    for (let i = 0; i < state.plats.length; i++) {
+      const p = state.plats[i];
+      const name = i ? "la suggestion " + (p.titre.trim() ? "« " + p.titre.trim() + " »" : i) : "le plat du jour";
+      if (!p.titre.trim()) return ["Il manque le nom pour " + name + ".", "px-f" + i + "-titre"];
+      if (badPrice(p)) return ["Le prix pour " + name + " n'est pas lisible. Écrivez par exemple 17 ou 16,90.", "px-f" + i + "-surPlace"];
+      if (!priceText(p)) return ["Il manque le prix pour " + name + ".", "px-f" + i + "-surPlace"];
+    }
+    if (state.date && state.date < today()) return ["La date choisie est passée.", "px-date"];
+    const value = buildValue();
+    // Sans suggestion, la page d'accueil afficherait son texte de secours (un burger et un prix périmés).
+    if (!value.suggestions.length) return ["Le site a besoin d'au moins une suggestion. Gardez-en une ou écrivez-en une.", ""];
+    return null;
+  }
+
+  function renderPreview() {
+    const v = buildValue();
+    const card = (cls, small, d) => {
+      const c = el("div", { className: "px-site " + cls }, el("span", { textContent: small }), el("h3", { textContent: d.title || "Nom du plat" }));
+      if (d.description) c.append(el("p", { textContent: d.description }));
+      c.append(el("strong", { textContent: d.price || "Prix à compléter" }));
+      return c;
+    };
+    $("px-preview").replaceChildren(
+      card("", dateFr(v.plat.date) + (v.plat.horaire ? " · " + v.plat.horaire : ""), v.plat),
+      ...v.suggestions.map((s) => card("is-sug", "Suggestion du jour", s)));
+  }
+  function renderTabs() {
+    const tab = (text, on, click) => {
+      const b = el("button", { type: "button", textContent: text });
+      b.setAttribute("aria-pressed", String(on));
+      b.addEventListener("click", click);
+      return b;
+    };
+    $("px-models").replaceChildren(...Object.keys(MODELS).map((k) => tab(MODELS[k], k === state.model, () => {
+      state.model = k;
+      try { localStorage.setItem(MODEL_KEY, k); } catch {}
+      renderTabs();
+      draw();
+    })));
+    $("px-tabs").hidden = state.plats.length < 2;
+    $("px-tabs").replaceChildren(...state.plats.map((p, i) => tab(i ? "Suggestion " + i : "Plat du jour", i === state.active, () => {
+      state.active = i;
+      renderTabs();
+      draw();
+    })));
+    $("px-phrase-zone").hidden = state.model !== "annonce";
+    $("px-phrase").placeholder = autoPhrase();
+  }
+  function refresh() {
+    [...$("px-keep").children].forEach((c, i) => { c.hidden = rewritten(state.live.suggestions[i]); });
+    $("px-keep-zone").hidden = state.live.suggestions.every(rewritten);
+    state.plats.forEach((p, i) => {
+      const warn = $("px-price-warn" + i);
+      const text = badPrice(p) ? "Prix illisible. Écrivez par exemple 17 ou 16,90." : priceText(p) ? "" : "Il manque le prix.";
+      warn.textContent = text;
+      warn.hidden = !text;
+      $("px-prices" + i).classList.toggle("is-missing", !!text);
+    });
+    const dw = $("px-date-warn");
+    dw.hidden = isToday();
+    dw.textContent = state.date < today()
+      ? "Cette date est passée."
+      : "Le site n'attend pas le jour prévu : si vous publiez maintenant, ce plat remplace tout de suite celui d'aujourd'hui. Pour l'annoncer, la story suffit.";
+    $("px-publish").textContent = isToday() ? "Publier" : "Publier quand même maintenant";
+    renderPreview();
+    renderTabs();
+    draw();
+    saveDraft();
+  }
+  function showWork() {
+    ["px-result", "px-details", "px-clear"].forEach((id) => { $(id).hidden = false; });
+    $("px-share").hidden = !canShare();
+    $("px-date").value = state.date;
+    $("px-quick-zone").hidden = !!priceText(state.plats[0]);
+    $("px-quick").value = "";
+    const q = $("px-questions");
+    q.hidden = !state.questions.length;
+    q.replaceChildren(...state.questions.map((t) => el("li", { textContent: t })));
+    renderDishes();
+    renderKeep();
+    refresh();
+  }
+  function showUndo() {
+    const u = window.AdminDrafts.load(UNDO_KEY);
+    $("px-undo").hidden = !(u && u.data && u.data.after === sign(state.live));
+  }
+
+  /* ---------- Story ---------- */
+  const W = 1080, H = 1920, M = 78, CREAM = "#EDE0D3", SOFT = "rgba(237,224,211,.80)", GREEN = "#12574C";
+  const MODELS = { carte: "Carte crème", vert: "Fond vert", annonce: "Annonce" };
+  const logo = new Image();
+  let ready = null;
+  function assetsReady() {
+    if (!ready) {
+      logo.src = "../assets/logo-cream-sm.png";
+      ready = Promise.all([
+        logo.decode().catch(() => {}),
+        ...["800 92px Rubik", "700 42px Rubik", "600 31px Rubik", "400 38px Geologica", "600 44px Geologica"].map((f) => document.fonts.load(f).catch(() => {})),
+      ]);
+    }
+    return ready;
+  }
+  const available = () => (isToday() ? "Dispo aujourd’hui" : "Dispo " + dateFr(state.date).toLowerCase());
+  const autoPhrase = () => (isToday() ? "Au menu aujourd’hui" : "Au menu " + dateFr(state.date).split(" ")[0].toLowerCase());
+  function wrap(g, text, max) {
+    const lines = [];
+    let cur = "";
+    // Un nombre reste collé au mot suivant (« 3 viandes »).
+    for (const word of text.trim().replace(/\s+/g, " ").replace(/(^| )(\d+) /g, "$1$2 ").split(" ")) {
+      const next = cur ? cur + " " + word : word;
+      if (g.measureText(next).width > max && cur) { lines.push(cur); cur = word; } else cur = next;
+    }
+    if (cur) lines.push(cur);
+    return lines;
+  }
+  // Titre et sous-titre : coupure à la première virgule, sinon l'accompagnement sert de sous-titre.
+  function titles(p) {
+    const t = p.titre || "Nom du plat";
+    const k = t.indexOf(",");
+    return k > 0 ? [t.slice(0, k).trim(), t.slice(k + 1).trim()] : [t, p.accompagnement];
+  }
+  // La story n'écrit pas deux fois l'accompagnement.
+  const storyDesc = (p, shown) => (shown && shown === p.accompagnement && isAuto(p) ? window.PlatDescriptions.write(p.titre, "") : p.description);
+  // Le fichier du logo est légèrement transparent : dessiné deux fois, il a la même couleur crème que le texte.
+  const drawLogo = (g, x, y, w) => {
+    if (logo.naturalWidth) for (let n = 0; n < 2; n++) g.drawImage(logo, x, y, w, (w * logo.naturalHeight) / logo.naturalWidth);
+  };
+  function box(g, x, y, w, h, r, color) { g.fillStyle = color; g.beginPath(); g.roundRect(x, y, w, h, r); g.fill(); }
+  function plainGround(g, circles) {
+    g.fillStyle = GREEN;
+    g.fillRect(0, 0, W, H);
+    g.strokeStyle = "rgba(237,224,211,.11)";
+    g.lineWidth = 3;
+    for (const [x, y, r] of circles) { g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke(); }
+  }
+  // Réduit le texte jusqu'à ce qu'il tienne au-dessus de « limit », puis le dessine.
+  function fit(body, limit) {
+    let s = 1;
+    while (s > 0.4 && body(s, false) > limit) s -= 0.03;
+    body(s, true);
+  }
+
+  function drawGreen(g, p, i) {
+    const photo = i === 0 ? state.photo : null;
+    const f = g.createLinearGradient(0, 0, 0, H);
+    f.addColorStop(0, "#1a6b5d"); f.addColorStop(0.45, GREEN); f.addColorStop(1, "#0c443b");
+    g.fillStyle = f;
+    g.fillRect(0, 0, W, H);
+    let y0 = 600;
+    if (photo) {
+      const ph = 800, r = Math.max(W / photo.width, ph / photo.height), w = photo.width * r, h = photo.height * r;
+      g.save(); g.beginPath(); g.rect(0, 0, W, ph); g.clip();
+      g.drawImage(photo, (W - w) / 2, (ph - h) / 2, w, h);
+      let d = g.createLinearGradient(0, 0, 0, 420);
+      d.addColorStop(0, "rgba(8,40,34,.72)"); d.addColorStop(1, "rgba(8,40,34,0)");
+      g.fillStyle = d; g.fillRect(0, 0, W, 420);
+      d = g.createLinearGradient(0, 620, 0, ph);
+      d.addColorStop(0, "rgba(18,87,76,0)"); d.addColorStop(1, "#155E52");
+      g.fillStyle = d; g.fillRect(0, 620, W, ph - 620);
+      g.restore();
+      y0 = 890;
+    } else {
+      g.strokeStyle = "rgba(237,224,211,.10)"; g.lineWidth = 3;
+      for (const r of [260, 195, 130]) { g.beginPath(); g.arc(W - 130, 300, r, 0, 7); g.stroke(); }
+      g.fillStyle = "rgba(237,224,211,.05)"; g.beginPath(); g.arc(W - 130, 300, 130, 0, 7); g.fill();
+    }
+    drawLogo(g, M, photo ? 120 : 170, photo ? 270 : 380);
+    const L = W - 2 * M;
+    fit((s, paint) => {
+      let y = y0;
+      const put = (t, x, yy) => { if (paint) g.fillText(t, x, yy); };
+      g.fillStyle = SOFT; g.font = `italic 400 ${52 * s}px Geologica`; put(i ? "Notre suggestion" : "Notre plat du jour", M, y);
+      y += 110 * s; g.fillStyle = CREAM; g.font = `800 ${92 * s}px Rubik`;
+      for (const l of wrap(g, p.titre || "Nom du plat", L)) { put(l, M, y); y += 104 * s; }
+      if (p.accompagnement) {
+        y += 6 * s; g.font = `600 ${44 * s}px Geologica`;
+        for (const l of wrap(g, p.accompagnement, L)) { put(l, M, y); y += 58 * s; }
+        y += 34 * s;
+      }
+      if (paint) { g.fillStyle = "rgba(237,224,211,.35)"; g.fillRect(M, y - (p.accompagnement ? 0 : 30 * s), 120, 4); }
+      const desc = storyDesc(p, p.accompagnement);
+      if (desc) {
+        y += 80 * s; g.fillStyle = SOFT; g.font = `400 ${38 * s}px Geologica`;
+        for (const l of wrap(g, desc, L)) { put(l, M, y); y += 54 * s; }
+      } else y += 30 * s;
+      const a = cleanPrice(p.surPlace), b = cleanPrice(p.emporter);
+      g.fillStyle = CREAM;
+      if (a || b) {
+        y += 100 * s; g.font = `800 ${110 * s}px Rubik`;
+        const big = (a || b) + "€";
+        put(big, M, y);
+        const lg = g.measureText(big).width;
+        g.font = `600 ${40 * s}px Geologica`;
+        if (a && b) put("sur place", M + lg + 26 * s, y); else if (b) put("à emporter", M + lg + 26 * s, y);
+        if (a && b) { y += 72 * s; g.font = `600 ${46 * s}px Geologica`; put(b + "€ à emporter", M, y); }
+      }
+      y += 80 * s;
+      const h = 78 * s;
+      if (paint) {
+        g.font = `600 ${38 * s}px Geologica`;
+        const t = available(), w = g.measureText(t).width + 120 * s, cx = M + 46 * s, cy = y + h / 2;
+        g.strokeStyle = "rgba(237,224,211,.85)"; g.lineWidth = 3;
+        g.beginPath(); g.roundRect(M, y, w, h, h / 2); g.stroke();
+        g.beginPath(); g.arc(cx, cy, 14 * s, 0, 7); g.stroke();
+        g.beginPath(); g.moveTo(cx, cy - 8 * s); g.lineTo(cx, cy); g.lineTo(cx + 7 * s, cy + 4 * s); g.stroke();
+        g.textBaseline = "middle"; g.fillText(t, M + 76 * s, cy + 2); g.textBaseline = "alphabetic";
+      }
+      return y + h;
+    }, 1780);
+  }
+
+  function drawCard(g, p, i) {
+    plainGround(g, [[148, 216, 450], [1080, 775, 370]]);
+    drawLogo(g, 258, 333, 563);
+    const x = 71, y = 743, w = 938, h = 858, tx = 134, L = w - 126;
+    box(g, x, y, w, h, 36, CREAM);
+    const [t, st] = titles(p), desc = storyDesc(p, st);
+    fit((s, paint) => {
+      let yy = y + 92;
+      const put = (a, b) => { if (paint) g.fillText(a, tx, b); };
+      g.fillStyle = "#3F7D71"; g.font = "600 31px Rubik";
+      if ("letterSpacing" in g) g.letterSpacing = "2px";
+      put(i ? "LA SUGGESTION DU JOUR" : isToday() ? "LE PLAT DU JOUR EST ARRIVÉ" : "LE PLAT DU JOUR", yy);
+      if ("letterSpacing" in g) g.letterSpacing = "0px";
+      yy += 100 * s; g.fillStyle = GREEN; g.font = `800 ${80 * s}px Rubik`;
+      for (const l of wrap(g, t, L)) { put(l, yy); yy += 80 * s; }
+      if (st) { yy -= 8 * s; g.font = `700 ${42 * s}px Rubik`; for (const l of wrap(g, st, L)) { put(l, yy); yy += 50 * s; } }
+      if (desc) { yy += 26 * s; g.font = `400 ${33 * s}px Geologica`; for (const l of wrap(g, desc, L)) { put(l, yy); yy += 44 * s; } }
+      return yy;
+    }, 1400);
+    const a = cleanPrice(p.surPlace), b = cleanPrice(p.emporter);
+    const cells = a && b ? [["Sur place", a], ["À emporter", b]] : a ? [["Prix", a]] : b ? [["À emporter", b]] : [];
+    const lc = cells.length > 1 ? (L - 22) / 2 : L;
+    g.textAlign = "center";
+    cells.forEach(([n, v], k) => {
+      const cx = tx + k * (lc + 22);
+      box(g, cx, 1410, lc, 148, 22, GREEN);
+      g.fillStyle = CREAM; g.font = "400 27px Geologica"; g.fillText(n, cx + lc / 2, 1456);
+      g.font = "800 64px Rubik"; g.fillText(v + "€", cx + lc / 2, 1528);
+    });
+    const hor = (p.horaire || "").replace(/^servie?s?\s+/i, ""), d = available() + (hor ? ", " + hor : "");
+    g.font = "600 36px Geologica";
+    const lp = Math.min(W - 140, g.measureText(d).width + 90);
+    g.strokeStyle = "rgba(237,224,211,.7)"; g.lineWidth = 3;
+    g.beginPath(); g.roundRect((W - lp) / 2, 1640, lp, 86, 43); g.stroke();
+    g.fillStyle = CREAM; g.fillText(d, W / 2, 1696, lp - 60);
+    g.textAlign = "left";
+  }
+
+  function drawAnnounce(g, p) {
+    plainGround(g, [[45, 245, 470], [1080, 1640, 410]]);
+    g.textAlign = "center";
+    drawLogo(g, 370, 261, 340);
+    const d = dateFr(state.date || today()).toUpperCase();
+    g.font = "700 38px Rubik";
+    const ld = g.measureText(d).width + 90;
+    box(g, (W - ld) / 2, 497, ld, 84, 42, CREAM);
+    g.fillStyle = GREEN; g.fillText(d, W / 2, 553);
+    const [t, st] = titles(p), desc = storyDesc(p, st), L = W - 190;
+    fit((s, paint) => {
+      let y = 680;
+      const put = (a, b) => { if (paint) g.fillText(a, W / 2, b); };
+      g.fillStyle = SOFT; g.font = "400 46px Geologica"; put($("px-phrase").value.trim() || autoPhrase(), y);
+      y += 142 * s; g.fillStyle = CREAM; g.font = `800 ${118 * s}px Rubik`;
+      for (const l of wrap(g, t, L)) { put(l, y); y += 122 * s; }
+      if (st) { y -= 8 * s; g.font = `700 ${66 * s}px Rubik`; for (const l of wrap(g, st, L)) { put(l, y); y += 76 * s; } }
+      y -= 14 * s; if (paint) g.fillRect(W / 2 - 68, y, 136, 5);
+      if (desc) { y += 92 * s; g.fillStyle = CREAM; g.font = `400 ${43 * s}px Geologica`; for (const l of wrap(g, desc, L)) { put(l, y); y += 61 * s; } }
+      return y;
+    }, 1420);
+    const a = cleanPrice(p.surPlace), b = cleanPrice(p.emporter), v = a || b ? (a || b) + "€" : "", R = ["Réservation", "conseillée"];
+    g.textAlign = "left";
+    g.font = "800 140px Rubik";
+    const lv = v ? g.measureText(v).width + 40 : 0;
+    g.font = "600 40px Rubik";
+    const lr = Math.max(...R.map((r) => g.measureText(r).width)) + 86;
+    let x = (W - lv - lr) / 2;
+    g.fillStyle = CREAM;
+    if (v) { g.font = "800 140px Rubik"; g.fillText(v, x, 1567); }
+    x += lv;
+    g.strokeStyle = CREAM; g.lineWidth = 4;
+    g.beginPath(); g.roundRect(x, 1447, lr, 142, 48); g.stroke();
+    g.font = "600 40px Rubik";
+    R.forEach((r, k) => g.fillText(r, x + 43, 1508 + k * 48));
+    if (b) {
+      g.textAlign = "center"; g.font = "600 40px Geologica";
+      g.fillText(a ? "sur place · " + b + "€ à emporter" : "à emporter", W / 2, 1665);
+      g.textAlign = "left";
+    }
+  }
+
+  // L'image est préparée après chaque dessin : le partage du téléphone exige une réponse immédiate au clic.
+  let drawCount = 0;
+  let blob = null;
+  let blobTimer = null;
+  async function draw() {
+    const mine = ++drawCount;
+    blob = null;
+    await assetsReady();
+    const canvas = $("px-story");
+    if (mine !== drawCount || !canvas) return;
+    const g = canvas.getContext("2d"), i = state.active, p = state.plats[i];
+    if (!p) return;
+    if (state.model === "carte") drawCard(g, p, i);
+    else if (state.model === "annonce") drawAnnounce(g, p);
+    else drawGreen(g, p, i);
+    clearTimeout(blobTimer);
+    blobTimer = setTimeout(() => canvas.toBlob((b) => { if (mine === drawCount) blob = b; }, "image/png"), 250);
+  }
+  async function storyFile() {
+    const b = blob || (await new Promise((r) => $("px-story").toBlob(r, "image/png")));
+    const name = (state.active ? "Suggestion" : "Plat du jour") + " - " + (state.plats[state.active].titre || "sans nom").replace(/[\\/:*?"<>|]/g, " ").slice(0, 60) + ".png";
+    return new File([b], name, { type: "image/png" });
+  }
+
+  /* ---------- Actions ---------- */
+  function liveToDish(d, horaire) {
+    const p = emptyDish();
+    p.titre = d.title;
+    p.description = d.description;
+    p.horaire = horaire || "";
+    const both = d.price.match(/([\d.,]+)\s*€\s*sur place.*?([\d.,]+)\s*€\s*à emporter/i);
+    if (both) { p.surPlace = cleanPrice(both[1]); p.emporter = cleanPrice(both[2]); }
+    else if (/emporter/i.test(d.price)) p.emporter = cleanPrice(d.price.replace(/à emporter/i, ""));
+    else p.surPlace = cleanPrice(d.price.replace(/sur place/i, ""));
+    return p;
+  }
+  // Plats venus du site ou d'un lien : les deux cases sont remplies avec le même contenu, pour pouvoir continuer à écrire.
+  const lineOf = (p) => [p.titre, p.accompagnement, p.horaire, priceText(p).replace(" · ", ", ")].map((x) => x.trim()).filter(Boolean).join(", ");
+  function fillBoxes() {
+    $("px-texte").value = lineOf(state.plats[0]);
+    $("px-sugs").value = state.plats.slice(1).map(lineOf).join("\n");
+    const r = parseAll($("px-texte").value, $("px-sugs").value);
+    state.sources = r.sources.length === state.plats.length ? r.sources : [];
+    state.mainLive = false;
+  }
+  // Tout se prépare pendant la frappe. Le choix des suggestions gardées n'est remis à zéro que si leur nombre change.
+  let typingTimer = null;
+  function typing() {
+    state.typed = false;
+    clearTimeout(typingTimer);
+    typingTimer = setTimeout(prepare, 350);
+    saveDraft();
+  }
+  function prepare() {
+    clearTimeout(typingTimer);
+    if (state.typed) return;
+    state.typed = true;
+    say("px-msg", "");
+    say("px-pub-msg", "");
+    const before = state.plats.length + "/" + state.mainLive;
+    const r = parseAll($("px-texte").value, $("px-sugs").value);
+    // Une suggestion sans plat écrit : le plat d'aujourd'hui déjà en ligne reste.
+    const mainLive = !r.plats[0].titre && r.plats.length > 1 && !!state.live.plat.title && state.live.plat.date === today();
+    if (mainLive) {
+      r.plats[0] = liveToDish(state.live.plat, state.live.plat.horaire);
+      r.sources[0] = { t: "(plat en ligne)" };
+    }
+    if (!r.plats[0].titre) {
+      Object.assign(state, { plats: [], sources: [], mainLive: false });
+      ["px-result", "px-details", "px-share", "px-keep-zone", "px-quick-zone", "px-date-warn", "px-questions"].forEach((id) => { $(id).hidden = true; });
+      return;
+    }
+    const old = (i, test) => state.plats.find((o, j) => !j === !i && state.sources[j] && test(o, state.sources[j].t));
+    const plats = r.plats.map((p, i) => {
+      const kept = old(i, (o, t) => t === r.sources[i].t);
+      if (kept) return kept;
+      // Même plat, texte complété : ce qui a été saisi à part (prix, description écrite à la main) reste.
+      const was = old(i, (o) => same(o.titre, p.titre));
+      if (was) {
+        if (!priceText(p)) Object.assign(p, { surPlace: was.surPlace, emporter: was.emporter });
+        if (!p.horaire) p.horaire = was.horaire;
+        if (!isAuto(was) && (!p.accompagnement || p.accompagnement === was.accompagnement)) p.description = was.description;
+      }
+      return p;
+    });
+    const sameMain = plats[0] === state.plats[0];
+    const added = plats.findIndex((p, i) => i && !state.plats.includes(p));
+    Object.assign(state, {
+      plats, sources: r.sources, mainLive, questions: [],
+      date: r.date || (mainLive ? state.live.plat.date : sameMain ? state.date : today()),
+      // La story affichée est celle du plat qu'on est en train d'écrire.
+      active: sameMain && added > 0 ? added : 0,
+    });
+    if (before !== plats.length + "/" + mainLive) defaultKeep();
+    if (mainLive) say("px-msg", "« " + plats[0].titre + " » reste le plat du jour. La suggestion s'ajoute.");
+    showWork();
+  }
+  function fromLive() {
+    clearTimeout(typingTimer);
+    state.typed = true;
+    if (!state.live.plat.title) { say("px-msg", "Aucun plat n'est en ligne.", "error"); return; }
+    Object.assign(state, {
+      plats: [liveToDish(state.live.plat, state.live.plat.horaire), ...state.live.suggestions.map((s) => liveToDish(s))],
+      date: state.live.plat.date || today(), questions: [], active: 0,
+    });
+    defaultKeep();
+    fillBoxes();
+    say("px-msg", "Voici le plat en ligne. Rien ne change sur le site tant que vous ne publiez pas.");
+    say("px-pub-msg", "");
+    showWork();
+  }
+  async function publish() {
+    prepare();
+    if (!state.plats.length) {
+      say("px-pub-msg", $("px-sugs").value.trim() ? "Écrivez aussi le plat du jour : celui en ligne n'est pas d'aujourd'hui." : "Écrivez d'abord le plat du jour.", "error");
+      $("px-texte").focus();
+      return;
+    }
+    const p = problem();
+    if (p) {
+      say("px-pub-msg", p[0] + " Rien n'est publié.", "error");
+      const quick = p[1] === "px-f0-surPlace" && !$("px-quick-zone").hidden;
+      if (p[1] && !quick) $("px-details").open = true;
+      if (p[1]) $(quick ? "px-quick" : p[1]).focus();
+      return;
+    }
+    const btn = $("px-publish");
+    btn.disabled = true;
+    say("px-pub-msg", "Mise en ligne…");
+    try {
+      const story = $("px-share").hidden ? null : await storyFile();
+      const fresh = await apiGet();
+      if (sign(fresh) !== sign(state.live)) {
+        state.live = fresh;
+        if (state.mainLive) {
+          state.typed = false;
+          state.sources = [];
+          prepare();
+        }
+        if (!state.plats.length) { say("px-pub-msg", "Le plat en ligne a changé entre-temps. Écrivez aussi le plat du jour.", "error"); return; }
+        defaultKeep();
+        renderKeep();
+        refresh();
+        say("px-pub-msg", "Le plat en ligne a été modifié ailleurs entre-temps. Vérifiez les suggestions, puis publiez de nouveau.", "error");
+        return;
+      }
+      const value = buildValue();
+      if (sign(value) === sign(fresh)) { say("px-pub-msg", "Le site affiche déjà exactement cela.", "ok"); return; }
+      await apiSave(value);
+      window.AdminDrafts.save(UNDO_KEY, { before: fresh, after: sign(value) });
+      clearTimeout(draftTimer);
+      window.AdminDrafts.clear(DRAFT_KEY);
+      state.live = normalize(value);
+      // Les nouvelles suggestions sont maintenant en ligne : elles restent dans leurs fiches, pas en double ici.
+      state.keep = state.live.suggestions.map((s, i) => i >= state.plats.length - 1);
+      renderKeep();
+      refresh();
+      clearTimeout(draftTimer);
+      say("px-pub-msg", "C'est en ligne. La story est prête.", "ok");
+      showUndo();
+      // Sur téléphone, le menu de partage s'ouvre tout seul ; si le téléphone le refuse, le bouton reste là.
+      if (story && window.matchMedia("(pointer: coarse)").matches) navigator.share({ files: [story] }).catch(() => {});
+    } catch (err) {
+      say("px-pub-msg", err.message, "error");
+    } finally {
+      btn.disabled = false;
+    }
+  }
+  async function undo() {
+    const u = window.AdminDrafts.load(UNDO_KEY);
+    if (!u || !window.confirm("Remettre en ligne « " + (u.data.before.plat.title || "la version précédente") + " » à la place du plat actuel ?")) return;
+    $("px-undo").disabled = true;
+    say("px-pub-msg", "Retour en arrière…");
+    try {
+      const fresh = await apiGet();
+      if (sign(fresh) !== u.data.after) throw new Error("Le plat en ligne a changé depuis. Passez par la rubrique « Plat du jour ».");
+      await apiSave(u.data.before);
+      window.AdminDrafts.clear(UNDO_KEY);
+      state.live = normalize(u.data.before);
+      if (state.mainLive) {
+        // Le plat affiché était celui en ligne : il est relu.
+        state.typed = false;
+        state.sources = [];
+        prepare();
+      }
+      defaultKeep();
+      if (state.plats.length) { renderKeep(); refresh(); }
+      say("px-pub-msg", "La version précédente est de nouveau en ligne.", "ok");
+    } catch (err) {
+      say("px-pub-msg", err.message, "error");
+    } finally {
+      $("px-undo").disabled = false;
+      showUndo();
+    }
+  }
+  async function share() {
+    try {
+      await navigator.share({ files: [await storyFile()] });
+    } catch (err) {
+      if (err.name !== "AbortError") say("px-img-msg", "Le partage n'a pas fonctionné. Enregistrez l'image, puis ajoutez-la dans Instagram.", "error");
+    }
+  }
+  async function download() {
+    const file = await storyFile();
+    const url = URL.createObjectURL(file);
+    const a = el("a", { href: url, download: file.name });
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    say("px-img-msg", "Image enregistrée dans vos téléchargements.");
+  }
+  async function pickPhoto(e) {
+    const f = e.target.files[0];
+    state.photo = null;
+    say("px-img-msg", "");
+    if (f) {
+      try {
+        state.photo = await createImageBitmap(f);
+        state.active = 0;
+        state.model = "vert";
+      } catch {
+        say("px-img-msg", "Cette photo ne s'ouvre pas. Essayez une photo JPG ou PNG.", "error");
+      }
+    }
+    renderTabs();
+    draw();
+  }
+  function canShare() {
+    try {
+      return !!(navigator.canShare && navigator.canShare({ files: [new File([""], "a.png", { type: "image/png" })] }));
+    } catch {
+      return false;
+    }
+  }
+
+  window.PlatDuJourExpress = {
+    async open() {
+      clearTimeout(draftTimer);
+      let model = "carte";
+      try { if (MODELS[localStorage.getItem(MODEL_KEY)]) model = localStorage.getItem(MODEL_KEY); } catch {}
+      state = { live: null, plats: [], sources: [], mainLive: false, date: today(), questions: [], keep: [], active: 0, photo: null, model };
+      const mine = state;
+      view.innerHTML = '<div class="editor-loading">Chargement…</div>';
+      let live;
+      try {
+        live = await apiGet();
+      } catch (err) {
+        if (mine !== state) return;
+        const back = el("button", { type: "button", className: "back-btn", textContent: "‹ Retour" });
+        back.addEventListener("click", () => window.adminShowDashboard());
+        view.replaceChildren(back, el("div", { className: "login-error", textContent: err.message }));
+        return;
+      }
+      if (mine !== state) return;
+      state.live = live;
+      view.innerHTML = SKELETON;
+      $("px-back").addEventListener("click", () => window.adminShowDashboard());
+      $("px-quick").addEventListener("input", (e) => {
+        state.plats[0].surPlace = e.target.value;
+        $("px-f0-surPlace").value = e.target.value;
+        refresh();
+      });
+      $("px-live").addEventListener("click", fromLive);
+      $("px-clear").addEventListener("click", () => { clearTimeout(draftTimer); window.AdminDrafts.clear(DRAFT_KEY); window.PlatDuJourExpress.open(); });
+      state.typed = true;
+      $("px-texte").addEventListener("input", typing);
+      $("px-sugs").addEventListener("input", typing);
+      $("px-date").addEventListener("input", (e) => { state.date = e.target.value; refresh(); });
+      $("px-phrase").addEventListener("input", draw);
+      $("px-photo").addEventListener("change", pickPhoto);
+      $("px-publish").addEventListener("click", publish);
+      $("px-undo").addEventListener("click", undo);
+      $("px-share").addEventListener("click", share);
+      $("px-download").addEventListener("click", download);
+      showUndo();
+
+      const incoming = takeIncoming();
+      const draft = window.AdminDrafts.load(DRAFT_KEY);
+      if (incoming) {
+        Object.assign(state, incoming, { date: incoming.date || today() });
+        fillBoxes();
+        defaultKeep();
+        say("px-msg", "Texte préparé par Claude. Relisez avant de publier.");
+        showWork();
+      } else if (draft && draft.data.day === today() && (draft.data.texte || draft.data.sugs || draft.data.plats.length)) {
+        $("px-texte").value = draft.data.texte || "";
+        $("px-sugs").value = draft.data.sugs || "";
+        $("px-clear").hidden = false;
+        say("px-msg", "Votre texte non publié a été repris.");
+        if (draft.data.plats.length) {
+          Object.assign(state, {
+            plats: draft.data.plats, sources: draft.data.sources || [], mainLive: !!draft.data.mainLive,
+            date: draft.data.date, questions: draft.data.questions || [],
+          });
+          defaultKeep();
+          showWork();
+        }
+      }
+    },
+  };
+
+  // Arrivée par le lien alors que l'admin est déjà ouvert (session encore valable).
+  const shell = document.getElementById("app-shell");
+  if (window.adminStartSection && shell && !shell.hidden && window.adminOpenSection) {
+    window.adminStartSection = null;
+    window.adminOpenSection("pdjexpress");
+  }
+})();

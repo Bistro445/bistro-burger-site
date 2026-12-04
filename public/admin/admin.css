@@ -1610,3 +1610,39 @@ button.section-card:hover .section-card-btn{
 .nl-adm-doc-cur{font-size:13.5px; margin:10px 0 0; color:var(--ink); word-break:break-word}
 .nl-adm-doc-cur.is-empty{color:var(--muted)}
 .nl-adm-pick{cursor:pointer}
+
+/* Rubrique « Plat du jour express » */
+.px-grid{display:grid; gap:32px; grid-template-columns:minmax(0,1fr); margin-top:22px}
+.px-work,.px-result{display:grid; gap:26px; align-content:start; min-width:0}
+.px-work section,.px-result section{display:grid; grid-template-columns:minmax(0,1fr); gap:12px; min-width:0}
+.px-grid h2{font-size:17px; margin:0}
+.px-grid h3{font-family:var(--font-heading); font-size:15px; color:var(--green-900); margin:0}
+.px-label{display:block; font-size:14px; font-weight:600; margin:0 0 5px}
+.px-grid .px-btn{margin:0}
+.px-grid textarea.field{resize:vertical; line-height:1.45}
+.px-link{justify-self:start; padding:8px 0; border:none; background:none; color:var(--green-700); font-weight:600; font-size:14.5px; text-align:left; text-decoration:underline; text-underline-offset:3px; cursor:pointer}
+.px-grid .login-error,.px-grid .password-success{margin:0; text-align:left; font-size:14.5px}
+.px-dish{display:grid; gap:12px; border-top:1px solid var(--border); padding-top:16px; margin-top:16px}
+.px-dish-head{display:flex; justify-content:space-between; align-items:center; gap:10px}
+.px-prices{display:grid; grid-template-columns:1fr 1fr; gap:12px}
+.px-prices.is-missing .field{border-color:var(--error)}
+.px-warn{margin:0; color:#8A480F; font-size:14px; line-height:1.45}
+.px-questions{margin:0; padding:12px 14px 12px 30px; border-radius:10px; background:rgba(181,101,29,.1); color:#8A480F; font-size:14.5px}
+.px-check{display:flex; gap:10px; align-items:flex-start; margin-top:10px; font-size:15px; line-height:1.4; cursor:pointer}
+.px-check input{flex:none; width:20px; height:20px; margin:0; accent-color:var(--green-800)}
+.px-tabs{display:flex; flex-wrap:wrap; gap:6px}
+.px-tabs button{min-height:40px; padding:8px 10px; border:1px solid var(--green-800); border-radius:999px; background:#fff; color:var(--green-800); font-weight:600; font-size:14px; cursor:pointer}
+.px-tabs button[aria-pressed=true]{background:var(--green-800); color:#fff}
+#px-story{display:block; width:100%; max-width:290px; height:auto; margin:0 auto; border-radius:12px}
+#px-photo{max-width:100%; font-size:14px}
+#px-preview{display:grid; gap:12px}
+.px-site{display:grid; gap:8px; padding:20px 18px; border-radius:14px; background:var(--green-800); color:var(--cream-500); overflow-wrap:anywhere}
+.px-site.is-sug{background:var(--cream-500); color:var(--green-800)}
+.px-site span{font-size:13px}
+.px-grid .px-site h3{font-size:19px; line-height:1.2; color:inherit}
+.px-site p{margin:0; font-size:14px; line-height:1.5}
+.px-site strong{font-family:var(--font-heading); font-size:17px}
+.px-details{min-width:0; border-top:1px solid var(--border); padding-top:14px}
+.px-details summary{cursor:pointer; font-weight:600; font-size:14.5px; color:var(--green-700)}
+.px-details>.px-label{margin-top:16px}
+@media (min-width:1040px){.px-grid{grid-template-columns:minmax(0,1fr) 300px; grid-template-rows:auto 1fr; gap:26px 40px} .px-result{grid-column:2; grid-row:1 / 3} .px-details{grid-column:1; grid-row:2}}

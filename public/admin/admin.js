@@ -121,6 +121,7 @@ window.AdminDrafts = (() => {
     { key: "burgerdumoment", title: "Burger du moment", editor: () => window.BurgerDuMomentEditor },
     { key: "carte", title: "La carte", editor: () => window.CarteEditor },
     { key: "platdujour", title: "Plat du jour", editor: () => window.PlatDuJourEditor },
+    { key: "pdjexpress", title: "Plat du jour express", editor: () => window.PlatDuJourExpress },
     { key: "offres", title: "Offres", editor: () => window.OffresEditor },
     { key: "reservations", title: "Réservations", editor: () => window.ReservationsEditor },
     { key: "horaires", title: "Horaires d'ouverture", editor: () => window.HorairesEditor },
@@ -181,11 +182,20 @@ window.AdminDrafts = (() => {
   // le tableau de bord — la bannière "brouillon non enregistré" de chaque
   // éditeur reprend alors la main pour proposer de restaurer le travail en cours.
   function reopenLastSection() {
+    // Arrivée par un lien /admin/#express (voir platdujour-express.js).
+    if (window.adminStartSection) {
+      lastSectionKey = window.adminStartSection;
+      window.adminStartSection = null;
+    }
     const s = SECTIONS.find((s) => s.key === lastSectionKey);
     if (!s || s.key === "dashboard") { showSection("dashboard"); return; }
     showSection(s.key);
     if (s.editor) s.editor().open();
   }
+  window.adminOpenSection = (key) => {
+    lastSectionKey = key;
+    reopenLastSection();
+  };
 
   function renderAvatarInto(el, user) {
     el.innerHTML = "";
