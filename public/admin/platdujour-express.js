@@ -219,7 +219,7 @@
     draftTimer = setTimeout(() => {
       window.AdminDrafts.save(DRAFT_KEY, {
         texte: $("px-texte").value, sugs: $("px-sugs").value, plats: state.plats, sources: state.sources, mainLive: state.mainLive,
-        date: state.date, questions: state.questions, day: today(),
+        date: state.date, questions: state.questions, variant: state.variant || 0, day: today(),
       });
     }, 500);
   }
@@ -269,8 +269,14 @@
     '<div class="px-tabs" id="px-tabs" role="group" aria-label="Plat affiché"></div>' +
     '<div id="px-phrase-zone" hidden><label class="px-label" for="px-phrase">Phrase d\'annonce (facultatif)</label><input class="field" id="px-phrase" maxlength="34"></div>' +
     '<canvas id="px-story" width="1080" height="1920" role="img" aria-label="Visuel de story du plat choisi"></canvas>' +
+    '<button type="button" class="btn-secondary px-btn" id="px-regen">Régénérer la story</button>' +
     '<button type="button" class="btn-secondary px-btn" id="px-download">Enregistrer l\'image</button>' +
     '<div id="px-img-msg" role="status" hidden></div></section>' +
+    '<section class="px-chat"><h2>Demander une modification</h2>' +
+    '<div class="px-chat-log" id="px-chat-log" aria-live="polite"></div>' +
+    '<form class="px-chat-form" id="px-chat-form"><input class="field" id="px-chat-in" autocomplete="off" enterkeyhint="send" placeholder="Ex. : prix 17, fond vert" aria-label="Modification à faire">' +
+    '<button type="submit" class="btn-primary">Envoyer</button></form>' +
+    '<div class="px-tabs px-chat-ideas" id="px-chat-ideas" aria-label="Exemples"></div></section>' +
     '<section><h2>Sur le site</h2><div id="px-preview"></div></section></aside>' +
     '<details class="px-details" id="px-details" hidden><summary>Corriger un détail ou ajouter une photo (facultatif)</summary>' +
     '<label class="px-label" for="px-date">Date</label><input class="field" type="date" id="px-date">' +
@@ -459,7 +465,24 @@
     return ready;
   }
   const available = () => (isToday() ? "Dispo aujourd’hui" : "Dispo " + dateFr(state.date).toLowerCase());
-  const autoPhrase = () => (isToday() ? "Au menu aujourd’hui" : "Au menu " + dateFr(state.date).split(" ")[0].toLowerCase());
+  // « Régénérer » : 4 présentations par modèle (décor et phrases d'accroche). Le texte du plat ne change jamais.
+  const VARIANTS = 4;
+  const pick = (list) => list[(state.variant || 0) % list.length];
+  const dayWord = () => dateFr(state.date).split(" ")[0].toLowerCase();
+  const autoPhrase = () => (isToday()
+    ? pick(["Au menu aujourd’hui", "Ce midi au Bistro", "Le plat du jour", "Aujourd’hui à l’ardoise"])
+    : pick(["Au menu " + dayWord(), cap(dayWord()) + " au Bistro", "Le plat du " + dayWord(), "À l’ardoise " + dayWord()]));
+  const greenKicker = (i) => (i
+    ? pick(["Notre suggestion", "La suggestion du jour", "En suggestion", "Notre suggestion du jour"])
+    : isToday() ? pick(["Notre plat du jour", "Aujourd’hui au Bistro", "Le plat du jour", "À l’ardoise ce midi"])
+      : pick(["Notre plat du jour", "Bientôt au Bistro", "Le plat du jour", "À l’ardoise"]));
+  const cardKicker = (i) => (i
+    ? pick(["LA SUGGESTION DU JOUR", "EN SUGGESTION", "NOTRE SUGGESTION", "LA SUGGESTION DU JOUR"])
+    : isToday() ? pick(["LE PLAT DU JOUR EST ARRIVÉ", "AU MENU CE MIDI", "AUJOURD’HUI AU BISTRO", "LE PLAT DU JOUR"])
+      : pick(["LE PLAT DU JOUR", "BIENTÔT AU BISTRO", "À L’ARDOISE", "LE PLAT DU JOUR"]));
+  const CARD_RINGS = [[[148, 216, 450], [1080, 775, 370]], [[940, 200, 430], [0, 1560, 400]], [[540, -40, 400], [1080, 1840, 330]], [[0, 980, 420], [1080, 250, 340]]];
+  const ANNOUNCE_RINGS = [[[45, 245, 470], [1080, 1640, 410]], [[1035, 245, 470], [0, 1640, 410]], [[540, -80, 430], [540, 2000, 430]], [[0, 960, 390], [1080, 960, 390]]];
+  const GREEN_RINGS = [[1080 - 130, 300], [1080 - 130, 1700], [130, 1720], [1080 - 40, 1000]];
   function wrap(g, text, max) {
     const lines = [];
     let cur = "";
@@ -518,16 +541,17 @@
       g.restore();
       y0 = 890;
     } else {
+      const [rx, ry] = pick(GREEN_RINGS);
       g.strokeStyle = "rgba(237,224,211,.10)"; g.lineWidth = 3;
-      for (const r of [260, 195, 130]) { g.beginPath(); g.arc(W - 130, 300, r, 0, 7); g.stroke(); }
-      g.fillStyle = "rgba(237,224,211,.05)"; g.beginPath(); g.arc(W - 130, 300, 130, 0, 7); g.fill();
+      for (const r of [260, 195, 130]) { g.beginPath(); g.arc(rx, ry, r, 0, 7); g.stroke(); }
+      g.fillStyle = "rgba(237,224,211,.05)"; g.beginPath(); g.arc(rx, ry, 130, 0, 7); g.fill();
     }
     drawLogo(g, M, photo ? 120 : 170, photo ? 270 : 380);
     const L = W - 2 * M;
     fit((s, paint) => {
       let y = y0;
       const put = (t, x, yy) => { if (paint) g.fillText(t, x, yy); };
-      g.fillStyle = SOFT; g.font = `italic 400 ${52 * s}px Geologica`; put(i ? "Notre suggestion" : "Notre plat du jour", M, y);
+      g.fillStyle = SOFT; g.font = `italic 400 ${52 * s}px Geologica`; put(greenKicker(i), M, y);
       y += 110 * s; g.fillStyle = CREAM; g.font = `800 ${92 * s}px Rubik`;
       for (const l of wrap(g, p.titre || "Nom du plat", L)) { put(l, M, y); y += 104 * s; }
       if (p.accompagnement) {
@@ -568,7 +592,7 @@
   }
 
   function drawCard(g, p, i) {
-    plainGround(g, [[148, 216, 450], [1080, 775, 370]]);
+    plainGround(g, pick(CARD_RINGS));
     drawLogo(g, 258, 333, 563);
     const x = 71, y = 743, w = 938, h = 858, tx = 134, L = w - 126;
     box(g, x, y, w, h, 36, CREAM);
@@ -578,7 +602,7 @@
       const put = (a, b) => { if (paint) g.fillText(a, tx, b); };
       g.fillStyle = "#3F7D71"; g.font = "600 31px Rubik";
       if ("letterSpacing" in g) g.letterSpacing = "2px";
-      put(i ? "LA SUGGESTION DU JOUR" : isToday() ? "LE PLAT DU JOUR EST ARRIVÉ" : "LE PLAT DU JOUR", yy);
+      put(cardKicker(i), yy);
       if ("letterSpacing" in g) g.letterSpacing = "0px";
       yy += 100 * s; g.fillStyle = GREEN; g.font = `800 ${80 * s}px Rubik`;
       for (const l of wrap(g, t, L)) { put(l, yy); yy += 80 * s; }
@@ -606,7 +630,7 @@
   }
 
   function drawAnnounce(g, p) {
-    plainGround(g, [[45, 245, 470], [1080, 1640, 410]]);
+    plainGround(g, pick(ANNOUNCE_RINGS));
     g.textAlign = "center";
     drawLogo(g, 370, 261, 340);
     const d = dateFr(state.date || today()).toUpperCase();
@@ -757,6 +781,209 @@
     const b = blob || (await new Promise((r) => $("px-story").toBlob(r, "image/png")));
     const name = (state.active ? "Suggestion" : "Plat du jour") + " - " + (state.plats[state.active].titre || "sans nom").replace(/[\\/:*?"<>|]/g, " ").slice(0, 60) + ".png";
     return new File([b], name, { type: "image/png" });
+  }
+
+  /* ---------- Régénérer et demander une modification (règles simples, sans IA) ---------- */
+  function regenerate() {
+    state.variant = ((state.variant || 0) + 1) % VARIANTS;
+    renderTabs();
+    draw();
+    saveDraft();
+    say("px-img-msg", "Présentation " + (state.variant + 1) + " sur " + VARIANTS + ". Cliquez encore pour en voir une autre.");
+  }
+
+  // Minuscules sans accents, même longueur que le texte d'origine : les positions trouvées servent à recopier le texte tel qu'écrit.
+  const flat = (s) => s.toLowerCase().replace(/[àâä]/g, "a").replace(/[éèêë]/g, "e").replace(/[îï]/g, "i").replace(/[ôö]/g, "o")
+    .replace(/[ùûü]/g, "u").replace(/ç/g, "c").replace(/[’`]/g, "'");
+  const NUM = "(\\d{1,3}(?:[.,]\\d{1,2})?)\\s*(?:€|euros?)?";
+  const DAY_RE = "lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche";
+  const STARTS = "prix|tarif|sur place|a emporter|emporter|nom|titre|accompagnement|garniture|avec|sans|description|texte|horaire|heure|accroche|phrase|fond|carte|annonce|modele|autre|regenere|change|enleve|retire|supprime|remets|remplace|mets|pas de|demain|aujourd'hui|suggestion|plat du jour|annule|photo|" + DAY_RE;
+  const CUT = new RegExp("[;\\n]+\\s*|,\\s*(?=(?:" + STARTS + ")\\b)|\\s+et\\s+(?=(?:" + STARTS + ")\\b)", "g");
+  const HELP = "Je comprends par exemple : « prix 17 », « 15 à emporter », « nom : Blanquette de veau », « accompagnement riz pilaf », " +
+    "« description : … », « sans description », « horaire de 12h à 14h », « accroche : Ce midi chez nous », « fond vert », « carte crème », " +
+    "« annonce », « autre présentation », « pour demain », « sans photo », « suggestion 1 » (pour changer de plat) et « annule ».";
+  const IDEAS = ["Autre présentation", "Prix 17", "Fond vert", "Sans description", "Annule", "Aide"];
+
+  function chatSay(who, text) {
+    const log = $("px-chat-log");
+    log.append(el("p", { className: "px-chat-" + who, textContent: text }));
+    log.scrollTop = log.scrollHeight;
+  }
+  function setField(i, key, value) {
+    const p = state.plats[i];
+    const auto = key !== "description" && isAuto(p);
+    p[key] = value;
+    if (auto) p.description = window.PlatDescriptions.write(p.titre, p.accompagnement);
+  }
+  const dishName = (i) => (i ? "suggestion " + i : "plat du jour");
+  function snapshot() {
+    return { plats: JSON.stringify(state.plats), model: state.model, variant: state.variant, phrase: $("px-phrase").value, date: state.date, active: state.active, photo: state.photo };
+  }
+  function setModel(m) {
+    state.model = m;
+    try { localStorage.setItem(MODEL_KEY, m); } catch {}
+  }
+
+  // Une consigne = une phrase courte. Renvoie la réponse, ou null si elle n'est pas comprise.
+  function runCommand(orig, n, ctx) {
+    const val = (m, k) => orig.slice(m.indices[k][0], m.indices[k][1]).replace(/^[\s«"“:=-]+|[\s»"”.!]+$/g, "").trim();
+    const t = ctx.target, p = state.plats[t], who = " (" + dishName(t) + ")";
+    let m;
+    if ((m = /^(?:la\s+)?(?:suggestion\s*(\d)|(plat du jour))\s*:?\s*/d.exec(n))) {
+      const i = m[2] ? 0 : Number(m[1]);
+      if (!state.plats[i]) return "Il n'y a pas de " + dishName(i) + ".";
+      ctx.target = state.active = i;
+      ctx.changed = true;
+      const rest = orig.slice(m[0].length), restN = n.slice(m[0].length);
+      return rest.trim() ? runCommand(rest, restN, ctx) : "D'accord, je modifie maintenant le " + dishName(i) + ".";
+    }
+    if (/^(?:aide|\?|exemples?|que (?:sais|peux)-tu faire)/.test(n)) return HELP;
+    if (/^(?:annule|annuler|defais|reviens|retour)/.test(n)) {
+      const s = state.chatUndo.pop();
+      if (!s) return "Il n'y a rien à annuler.";
+      Object.assign(state, { plats: JSON.parse(s.plats), variant: s.variant, date: s.date, active: s.active, photo: s.photo });
+      setModel(s.model);
+      $("px-phrase").value = s.phrase;
+      $("px-date").value = state.date;
+      ctx.changed = true;
+      ctx.noSnap = true;
+      return "C'est annulé : la story est revenue comme avant.";
+    }
+    // « Mets le titre en plus gros » : une demande de mise en forme, pas un nouveau nom.
+    const SIZE = /(?:plus|en|trop)\s+(?:gros|grand|petit|lisible|visible)|\btaille\b|\bcouleurs?\b|\bpolice\b|\bcentre|\baligne|\bdeplace/;
+    if (SIZE.test(n) && !n.includes(":")) {
+      return "Je ne sais pas encore changer la taille, les couleurs ou la place des textes. Essayez « autre présentation » ou un autre modèle (fond vert, carte crème, annonce).";
+    }
+    // Les consignes avec un texte à recopier passent avant les mots du décor (« crème » dans un nom de plat).
+    if ((m = /^(?:(?:change|mets|met|ecris|remplace)\s+)?(?:le\s+)?(?:nom|titre)(?:\s+du plat)?\s*(?::|=|par|en|->)?\s*(.+)$/d.exec(n)) ||
+        (m = /^(?:le plat s'appelle|appelle(?:-le|\s+le plat)|renomme(?:-le|\s+le plat)?(?:\s+en)?)\s+(.+)$/d.exec(n))) {
+      const v = cap(val(m, 1));
+      setField(t, "titre", v);
+      return "Nom : « " + v + " »" + who + ".";
+    }
+    if (/^(?:sans accompagnement|pas d'accompagnement|(?:enleve|retire|supprime) (?:l'accompagnement|la garniture))/.test(n)) {
+      setField(t, "accompagnement", "");
+      return "Accompagnement retiré" + who + ".";
+    }
+    if ((m = /^(?:(?:change|mets|met|remplace)\s+)?(?:l'|le\s+|la\s+)?(?:accompagnement|garniture)\s*(?::|=|par|en)?\s*(.+)$/d.exec(n)) ||
+        (m = /^avec\s+(.+)$/d.exec(n))) {
+      const v = cap(val(m, 1));
+      setField(t, "accompagnement", v);
+      return "Accompagnement : « " + v + " »" + who + ".";
+    }
+    if (/^(?:sans description|pas de description|(?:enleve|retire|supprime|efface)\s+(?:la\s+)?description)/.test(n)) {
+      p.description = "";
+      return "Description retirée" + who + ", sur la story et sur le site.";
+    }
+    if (/^(?:(?:remets?|reprends?)\s+(?:la\s+)?description|description automatique)/.test(n)) {
+      p.description = window.PlatDescriptions.write(p.titre, p.accompagnement);
+      return "Description automatique remise" + who + ".";
+    }
+    if ((m = /^(?:(?:change|mets|met|ecris|remplace)\s+)?(?:la\s+)?(?:description|texte)\s*(?::|=|par)?\s*(.+)$/d.exec(n))) {
+      const v = cap(val(m, 1));
+      p.description = /[.!?…]$/.test(v) ? v : v + ".";
+      return "Description changée" + who + ", sur la story et sur le site.";
+    }
+    if (/^(?:sans horaire|pas d'horaire|(?:enleve|retire|supprime)\s+l'horaire)/.test(n)) {
+      state.plats[0].horaire = "";
+      return "Horaire retiré.";
+    }
+    if ((m = /^(?:l')?(?:horaire|heure)s?\s*(?::|=)?\s*(.+)$/d.exec(n)) || (m = /^((?:servie?s?\s+)?(?:de\s+)?\d{1,2}\s?h\d{0,2}\s*(?:a|-)\s*\d{1,2}\s?h\d{0,2})$/d.exec(n))) {
+      let v = val(m, 1);
+      if (/^(?:de\s+)?\d/i.test(v)) v = "Servi " + (/^de\s/i.test(v) ? "" : "de ") + v.replace(/\s*-\s*/, " à ");
+      state.plats[0].horaire = cap(v);
+      return "Horaire : « " + cap(v) + " ».";
+    }
+    if (/^(?:sans accroche|(?:enleve|retire)\s+l'accroche)/.test(n)) {
+      $("px-phrase").value = "";
+      return "Accroche remise par défaut.";
+    }
+    if ((m = /^(?:(?:change|mets|met|ecris)\s+)?(?:l')?(?:accroche|phrase(?: d'annonce)?)\s*(?::|=|par)?\s*(.+)$/d.exec(n))) {
+      const v = val(m, 1).slice(0, 34);
+      $("px-phrase").value = v;
+      setModel("annonce");
+      return "Accroche : « " + v + " » (modèle Annonce).";
+    }
+    if (/(?:pas de|sans|enleve|retire|supprime)\s+(?:le\s+)?prix\s+(?:a|en)\s+emporter/.test(n)) {
+      p.emporter = "";
+      return "Prix à emporter retiré" + who + ".";
+    }
+    if ((m = new RegExp("(?:prix\\s+)?(?:a|en)\\s+emporter\\s*(?::|=|a)?\\s*" + NUM, "d").exec(n)) ||
+        (m = new RegExp(NUM + "\\s*(?:a|en)\\s+emporter", "d").exec(n))) {
+      const v = cleanPrice(val(m, 1));
+      if (!v) return "Ce prix n'est pas lisible. Écrivez par exemple « 15 à emporter ».";
+      p.emporter = v;
+      return "Prix à emporter : " + v + " €" + who + ".";
+    }
+    if ((m = new RegExp("(?:prix|tarif)(?:\\s+sur place)?(?:\\s+du plat)?\\s*(?::|=|a|de|est de|passe a)?\\s*" + NUM, "d").exec(n)) ||
+        (m = new RegExp("^" + NUM + "\\s*(?:sur place)?$", "d").exec(n)) || (m = new RegExp(NUM + "\\s*sur place", "d").exec(n))) {
+      const v = cleanPrice(val(m, 1));
+      if (!v) return "Ce prix n'est pas lisible. Écrivez par exemple « prix 17 » ou « prix 16,90 ».";
+      p.surPlace = v;
+      return "Prix" + (p.emporter ? " sur place" : "") + " : " + v + " €" + who + ".";
+    }
+    if (/(?:regenere|autre (?:version|presentation|story|proposition|mise en page)|nouvelle (?:version|proposition)|refais|change (?:la )?presentation)/.test(n)) {
+      state.variant = ((state.variant || 0) + 1) % VARIANTS;
+      return "Voici la présentation " + (state.variant + 1) + " sur " + VARIANTS + ".";
+    }
+    if (/(?:autre|change(?:r)? de|modele suivant)\s*modele|modele suivant/.test(n)) {
+      const keys = Object.keys(MODELS);
+      setModel(keys[(keys.indexOf(state.model) + 1) % keys.length]);
+      return "Modèle : " + MODELS[state.model] + ".";
+    }
+    if (/\bvert\b/.test(n)) { setModel("vert"); return "Modèle : Fond vert."; }
+    if (/carte creme|\bcreme\b|modele carte/.test(n)) { setModel("carte"); return "Modèle : Carte crème."; }
+    if (/\bannonce\b/.test(n)) { setModel("annonce"); return "Modèle : Annonce."; }
+    if ((m = new RegExp("^(?:pour\\s+|c'est\\s+pour\\s+)?(demain|aujourd'hui|" + DAY_RE + ")$").exec(n))) {
+      const d = new Date();
+      if (m[1] === "demain") d.setDate(d.getDate() + 1);
+      else if (m[1] !== "aujourd'hui") d.setDate(d.getDate() + ((DAYS.indexOf(m[1]) - d.getDay() + 7) % 7));
+      state.date = iso(d);
+      $("px-date").value = state.date;
+      return "Date : " + dateFr(state.date).toLowerCase() + "." + (isToday() ? "" : " La story l'annonce ; le site, lui, change dès que vous publiez.");
+    }
+    if (/(?:enleve|retire|supprime|sans)\s+(?:la\s+)?photo/.test(n)) {
+      if (!state.photo) return "Il n'y a pas de photo sur la story.";
+      state.photo = null;
+      $("px-photo").value = "";
+      return "Photo retirée.";
+    }
+    if (/photo/.test(n)) return "Pour ajouter une photo : ouvrez « Corriger un détail ou ajouter une photo », sous le formulaire.";
+    return null;
+  }
+
+  function sendChat(e) {
+    e.preventDefault();
+    const input = $("px-chat-in"), text = input.value.trim().slice(0, 400);
+    if (!text) return;
+    input.value = "";
+    chatSay("me", text);
+    if (!state.plats.length) { chatSay("bot", "Écrivez d'abord le plat du jour dans la case de gauche."); return; }
+    const before = snapshot();
+    const n = flat(text);
+    // Plusieurs consignes dans le même message : coupées aux points-virgules, retours à la ligne, ou virgules suivies d'une consigne.
+    const parts = [];
+    let from = 0;
+    for (const m of n.matchAll(CUT)) { parts.push([from, m.index]); from = m.index + m[0].length; }
+    parts.push([from, n.length]);
+    const ctx = { target: Math.min(state.active, state.plats.length - 1), changed: false, noSnap: false };
+    const answers = [];
+    let lost = [];
+    for (const [a, b] of parts) {
+      const o = text.slice(a, b).replace(/\b(?:s'il te pla[iî]t|s'il vous pla[iî]t|stp|svp|merci)\b/gi, "").trim();
+      const nn = flat(o);
+      if (!o) continue;
+      const r = runCommand(o, nn, ctx);
+      if (r === null) lost.push(o);
+      else { answers.push(r); if (!/^(?:Je comprends|Il n'y a|Ce prix|Pour ajouter|Je ne sais)/.test(r)) ctx.changed = true; }
+    }
+    if (lost.length) answers.push("Je n'ai pas compris « " + lost.join(" ; ") + " ». Écrivez « aide » pour voir des exemples.");
+    if (ctx.changed) {
+      if (!ctx.noSnap) { state.chatUndo.push(before); if (state.chatUndo.length > 15) state.chatUndo.shift(); }
+      renderDishes();
+      refresh();
+    }
+    chatSay("bot", answers.join(" "));
   }
 
   /* ---------- Actions ---------- */
@@ -981,7 +1208,7 @@
       clearTimeout(draftTimer);
       let model = "carte";
       try { if (MODELS[localStorage.getItem(MODEL_KEY)]) model = localStorage.getItem(MODEL_KEY); } catch {}
-      state = { live: null, plats: [], sources: [], mainLive: false, date: today(), questions: [], keep: [], active: 0, photo: null, model };
+      state = { live: null, plats: [], sources: [], mainLive: false, date: today(), questions: [], keep: [], active: 0, photo: null, model, variant: 0, chatUndo: [] };
       const mine = state;
       view.innerHTML = '<div class="editor-loading">Chargement…</div>';
       let live;
@@ -1015,6 +1242,15 @@
       $("px-undo").addEventListener("click", undo);
       $("px-share").addEventListener("click", share);
       $("px-download").addEventListener("click", download);
+      $("px-regen").addEventListener("click", regenerate);
+      $("px-chat-form").addEventListener("submit", sendChat);
+      $("px-chat-ideas").replaceChildren(...IDEAS.map((t) => {
+        const b = el("button", { type: "button", textContent: t });
+        // Un exemple remplit la case ; on peut le corriger avant d'envoyer.
+        b.addEventListener("click", () => { $("px-chat-in").value = t; $("px-chat-in").focus(); });
+        return b;
+      }));
+      chatSay("bot", "Dites-moi ce qu'il faut changer sur la story, par exemple « prix 17 », « accompagnement riz », « fond vert » ou « autre présentation ». « Annule » revient en arrière.");
       $("px-ig-connect").addEventListener("click", connectIg);
       $("px-ig-disconnect").addEventListener("click", disconnectIg);
       $("px-ig-retry").addEventListener("click", async () => {
@@ -1042,7 +1278,7 @@
         if (draft.data.plats.length) {
           Object.assign(state, {
             plats: draft.data.plats, sources: draft.data.sources || [], mainLive: !!draft.data.mainLive,
-            date: draft.data.date, questions: draft.data.questions || [],
+            date: draft.data.date, questions: draft.data.questions || [], variant: Number(draft.data.variant) || 0,
           });
           defaultKeep();
           showWork();

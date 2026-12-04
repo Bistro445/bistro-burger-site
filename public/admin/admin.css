@@ -1648,5 +1648,13 @@ button.section-card:hover .section-card-btn{
 @media (min-width:1040px){.px-grid{grid-template-columns:minmax(0,1fr) 300px; grid-template-rows:auto 1fr; gap:26px 40px} .px-result{grid-column:2; grid-row:1 / 3} .px-details{grid-column:1; grid-row:2}}
 #px-ig-setup{margin-top:22px; grid-row:auto; grid-column:auto}
 #px-ig-setup .px-label{margin-top:14px}
+.px-chat-log{display:grid; gap:8px; max-height:300px; overflow-y:auto; padding:2px}
+.px-chat-log p{margin:0; padding:9px 12px; border-radius:14px; font-size:14px; line-height:1.45; overflow-wrap:anywhere}
+.px-chat-me{justify-self:end; max-width:88%; background:var(--green-800); color:#fff; border-bottom-right-radius:4px}
+.px-chat-bot{justify-self:start; max-width:94%; background:var(--cream-500); color:var(--green-900); border-bottom-left-radius:4px}
+.px-chat-form{display:flex; gap:8px; align-items:stretch}
+.px-chat-form .field{flex:1; min-width:0; margin:0}
+.px-chat-form .btn-primary{flex:none; width:auto; margin:0; padding:0 16px}
+.px-chat-ideas button{min-height:34px; padding:5px 10px; font-size:13px}
 .px-steps{margin:10px 0 0; padding-left:20px; display:grid; gap:6px; font-size:14px; line-height:1.45; color:var(--muted, inherit)}
 #px-ig-zone{margin:14px 0 4px}

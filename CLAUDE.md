@@ -131,6 +131,10 @@ fichier public `data.generated.js`. Mise en service : exécuter **une seule fois
   définition du plat : jamais d'origine, de « fait maison », d'allergène ni d'ingrédient non écrit par la personne.
 - Deux cases : le plat, et les suggestions (une par ligne). Case du plat vide + plat en ligne daté du jour : il reste et la suggestion s'ajoute.
 - Au moins une suggestion est exigée : sans suggestion, l'accueil montre son texte de secours (burger et prix périmés).
+- « Régénérer la story » (04/12/2026) : 4 présentations par modèle (décor + phrase d'accroche : `pick()` / `state.variant`),
+  jamais le texte du plat. « Demander une modification » : petite discussion SANS IA (`runCommand`, règles simples :
+  prix, nom, accompagnement, description, horaire, accroche, modèle, date, photo, « suggestion 1 », « annule », « aide »).
+  Une consigne non comprise reçoit « Je n'ai pas compris » ; rien n'est publié avant « Publier ».
 - Pas de programmation : publier un plat daté d'un autre jour remplace tout de suite celui en ligne (l'admin l'indique).
 - **Stories Instagram automatiques** (04/12/2026) : `lib/instagram.js` + `api/admin/instagram.js`, API officielle Meta
   « Instagram API with Instagram login » (graph.instagram.com, `media_type=STORIES`, JPEG uniquement). L'admin envoie le JPEG,
