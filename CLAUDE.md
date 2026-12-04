@@ -127,6 +127,12 @@ fichier public `data.generated.js`. Mise en service : exécuter **une seule fois
 - Deux cases : le plat, et les suggestions (une par ligne). Case du plat vide + plat en ligne daté du jour : il reste et la suggestion s'ajoute.
 - Au moins une suggestion est exigée : sans suggestion, l'accueil montre son texte de secours (burger et prix périmés).
 - Pas de programmation : publier un plat daté d'un autre jour remplace tout de suite celui en ligne (l'admin l'indique).
+- **Stories Instagram automatiques** (04/12/2026) : `lib/instagram.js` + `api/admin/instagram.js`, API officielle Meta
+  « Instagram API with Instagram login » (graph.instagram.com, `media_type=STORIES`, JPEG uniquement). L'admin envoie le JPEG,
+  le serveur le sert quelques heures à `/media/story/<aléatoire>.jpg` (Meta va le chercher), crée le conteneur, attend
+  `FINISHED`, publie. Clé Meta collée une fois dans l'admin (encadré « Instagram » en bas de la rubrique), rangée dans la
+  table Supabase `instagram_connexion` (scripts/instagram.sql, fermée au public) : **jamais dans le code, site_content ni le chat**.
+  Valable 60 jours, renouvelée par le serveur (chaque jour s'il tourne) ; si elle expire, en générer une nouvelle chez Meta.
 - `/admin/#express` ouvre la rubrique ; `/admin/#express=<base64url de {plats, date, questions}>` l'ouvre préremplie (page
   Claude privée qui rédige le texte). Un lien ne publie jamais : il faut être connecté et cliquer sur « Publier ».
 

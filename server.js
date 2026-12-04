@@ -13,6 +13,7 @@ const blogSeo = require("./lib/blogSeo");
 const blogViews = require("./lib/blogViews");
 const aiSeo = require("./lib/aiSeo");
 const mediaRelay = require("./lib/mediaRelay");
+const instagram = require("./lib/instagram");
 
 const PUBLIC_DIR = path.join(__dirname, "public");
 // Les pages HTML du site sont hors de public/ : Hostinger sert directement le contenu de public/
@@ -71,7 +72,7 @@ if (MAINTENANCE) {
     res.cookie("bb_preview", PREVIEW_KEY, { httpOnly: true, sameSite: "lax", secure: !!req.secure, path: "/", maxAge: 30 * 24 * 3600 * 1000 });
     return res.redirect("/");
   });
-  const OPEN_PREFIXES = /^\/(api|admin|app|seo)(\/|$)/;
+  const OPEN_PREFIXES = /^\/(api|admin|app|seo|media\/story)(\/|$)/;
   const OPEN_PATHS = new Set(["/healthz", "/robots.txt", "/assets/logo-cream-sm.png"]);
   app.use((req, res, next) => {
     if (OPEN_PREFIXES.test(req.path) || OPEN_PATHS.has(req.path) || hasPreviewCookie(req)) return next();
@@ -307,6 +308,8 @@ app.get("/noel/:file", async (req, res, next) => {
 
 // Photos de l'admin relayées et allégées par le serveur (voir lib/mediaRelay.js).
 app.get(mediaRelay.ROUTE_PREFIX + ":file", mediaRelay.handler);
+// Images de story gardées quelques heures pour que Meta les récupère (voir lib/instagram.js).
+app.get(instagram.STORY_ROUTE + ":file", instagram.storyHandler);
 
 app.use("/assets", express.static(path.join(PUBLIC_DIR, "assets"), { maxAge: "1d", dotfiles: "ignore" }));
 app.use(express.static(PAGES_DIR, { dotfiles: "ignore" }));
@@ -378,6 +381,9 @@ if (require.main === module) {
   // directement dans Supabase (hors /admin) finissent par apparaître. En cas
   // d'échec, les dernières données valides restent servies.
   setInterval(() => { siteData.refresh().catch(() => {}); }, 5 * 60 * 1000).unref();
+  // Connexion Instagram : renouvellement de la clé (au plus une fois par jour) et ménage des images de story.
+  setTimeout(instagram.maintain, 60 * 1000).unref();
+  setInterval(instagram.maintain, 24 * 3600 * 1000).unref();
 }
 
 module.exports = app;

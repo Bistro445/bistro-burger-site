@@ -9,6 +9,7 @@
   const UNDO_KEY = "platdujour-express-annuler";
   const INCOMING_KEY = "bb-admin-express-incoming";
   const MODEL_KEY = "bb-admin-express-modele";
+  const IG_URL = "/api/admin/instagram";
   const view = document.getElementById("pdjexpress-view");
   if (!view) return;
 
@@ -243,12 +244,25 @@
     '<ul class="px-questions" id="px-questions" hidden></ul>' +
     '<div id="px-keep-zone" hidden><h3>Suggestions déjà en ligne</h3><div id="px-keep"></div></div>' +
     '<p class="px-warn" id="px-date-warn" hidden></p>' +
+    '<label class="px-check" id="px-ig-zone" hidden><input type="checkbox" id="px-ig" checked><span id="px-ig-text"></span></label>' +
     '<button type="button" class="btn-primary px-btn" id="px-publish">Publier</button>' +
     '<div id="px-pub-msg" role="status" hidden></div>' +
+    '<button type="button" class="btn-secondary px-btn" id="px-ig-retry" hidden>Publier les stories sur Instagram</button>' +
     '<button type="button" class="btn-secondary px-btn" id="px-share" hidden>Partager la story</button>' +
     '<button type="button" class="px-link" id="px-undo" hidden>Remettre la version précédente en ligne</button>' +
     '<button type="button" class="px-link" id="px-live">Partir du plat déjà en ligne</button>' +
     '<button type="button" class="px-link" id="px-clear" hidden>Tout effacer</button>' +
+    '<details class="px-details" id="px-ig-setup"><summary>Instagram : publication automatique des stories</summary>' +
+    '<p class="dashboard-note" id="px-ig-state"></p>' +
+    '<div id="px-ig-form"><ol class="px-steps">' +
+    "<li>Sur <strong>developers.facebook.com</strong>, connectez-vous avec le compte qui gère Instagram, puis « Mes apps » → « Créer une app » → type <strong>Entreprise</strong>.</li>" +
+    "<li>Dans l'app : ajoutez le produit <strong>Instagram</strong>, puis « Configuration de l'API avec la connexion Instagram ».</li>" +
+    "<li>Ajoutez le compte <strong>bistroburger_gardanne</strong>, puis cliquez sur <strong>Générer un token</strong> (autorisations : publication de contenu).</li>" +
+    "<li>Copiez la clé et collez-la ci-dessous. Ne l'envoyez à personne, ni par message, ni dans une discussion.</li></ol>" +
+    '<label class="px-label" for="px-ig-token">Clé Instagram</label><input class="field" type="password" id="px-ig-token" autocomplete="off" spellcheck="false">' +
+    '<button type="button" class="btn-secondary px-btn" id="px-ig-connect">Relier le compte</button></div>' +
+    '<button type="button" class="px-link" id="px-ig-disconnect" hidden>Retirer la connexion Instagram</button>' +
+    '<div id="px-ig-msg" role="status" hidden></div></details>' +
     "</section></div>" +
     '<aside class="px-result" id="px-result" hidden><section><h2>La story</h2>' +
     '<div class="px-tabs" id="px-models" role="group" aria-label="Modèle de story"></div>' +
@@ -637,19 +651,107 @@
   let drawCount = 0;
   let blob = null;
   let blobTimer = null;
+  function paint(canvas, i) {
+    const g = canvas.getContext("2d"), p = state.plats[i];
+    if (!p) return false;
+    if (state.model === "carte") drawCard(g, p, i);
+    else if (state.model === "annonce") drawAnnounce(g, p);
+    else drawGreen(g, p, i);
+    return true;
+  }
   async function draw() {
     const mine = ++drawCount;
     blob = null;
     await assetsReady();
     const canvas = $("px-story");
     if (mine !== drawCount || !canvas) return;
-    const g = canvas.getContext("2d"), i = state.active, p = state.plats[i];
-    if (!p) return;
-    if (state.model === "carte") drawCard(g, p, i);
-    else if (state.model === "annonce") drawAnnounce(g, p);
-    else drawGreen(g, p, i);
+    if (!paint(canvas, state.active)) return;
     clearTimeout(blobTimer);
     blobTimer = setTimeout(() => canvas.toBlob((b) => { if (mine === drawCount) blob = b; }, "image/png"), 250);
+  }
+
+  /* ---------- Instagram (publication par le serveur, voir lib/instagram.js) ---------- */
+  async function igApi(method, body) {
+    const headers = Object.assign({ "Content-Type": "application/json" }, await window.adminAuth.authHeader());
+    const res = await fetch(IG_URL, { method, headers, body: body ? JSON.stringify(body) : undefined, cache: "no-store" });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(json.error || "Instagram n'a pas répondu. Réessayez.");
+    return json;
+  }
+  async function loadIg() {
+    try {
+      state.ig = await igApi("GET");
+    } catch (err) {
+      state.ig = { connected: false, unavailable: err.message };
+    }
+    renderIg();
+  }
+  function renderIg() {
+    const ig = state.ig || {};
+    const name = ig.username ? "@" + ig.username : "le compte Instagram";
+    $("px-ig-zone").hidden = !ig.connected;
+    $("px-ig-text").textContent = "Publier aussi la story sur Instagram (" + name + ")";
+    $("px-ig-form").hidden = !!ig.connected;
+    $("px-ig-disconnect").hidden = !ig.connected;
+    $("px-ig-state").textContent = ig.connected
+      ? "Relié à " + name + ". Au moment de « Publier », la story de chaque plat part aussi sur Instagram."
+      : ig.expired
+        ? "La connexion a expiré (plus de 60 jours sans publication). Générez une nouvelle clé chez Meta et collez-la ci-dessous."
+        : ig.unavailable || "Pas encore relié. À faire une seule fois :";
+  }
+  async function connectIg() {
+    const token = $("px-ig-token").value.trim();
+    if (!token) { say("px-ig-msg", "Collez d'abord la clé donnée par Meta.", "error"); return; }
+    $("px-ig-connect").disabled = true;
+    say("px-ig-msg", "Vérification auprès d'Instagram…");
+    try {
+      state.ig = await igApi("POST", { action: "connect", token });
+      $("px-ig-token").value = "";
+      say("px-ig-msg", "Compte relié.", "ok");
+      renderIg();
+    } catch (err) {
+      say("px-ig-msg", err.message, "error");
+    } finally {
+      $("px-ig-connect").disabled = false;
+    }
+  }
+  async function disconnectIg() {
+    if (!window.confirm("Retirer la connexion Instagram ? Les stories ne partiront plus toutes seules.")) return;
+    try {
+      state.ig = await igApi("POST", { action: "disconnect" });
+      say("px-ig-msg", "Connexion retirée.", "ok");
+    } catch (err) {
+      say("px-ig-msg", err.message, "error");
+    }
+    renderIg();
+  }
+  // Une story par plat, dans le modèle choisi. Instagram n'accepte que le JPEG.
+  async function publishInstagram(indexes) {
+    await assetsReady();
+    const canvas = el("canvas", { width: W, height: H });
+    let done = 0;
+    for (const i of indexes) {
+      paint(canvas, i);
+      const image = canvas.toDataURL("image/jpeg", 0.9);
+      await igApi("POST", { action: "story", image });
+      done++;
+    }
+    return done;
+  }
+  async function sendStories(indexes, before) {
+    $("px-ig-retry").hidden = true;
+    const lead = before ? before + " " : "";
+    say("px-pub-msg", lead + "Envoi " + (indexes.length > 1 ? "des stories" : "de la story") + " sur Instagram…");
+    try {
+      const n = await publishInstagram(indexes);
+      say("px-pub-msg", lead + (n > 1 ? n + " stories publiées" : "Story publiée") + " sur Instagram.", "ok");
+      return true;
+    } catch (err) {
+      state.igPending = indexes;
+      $("px-ig-retry").hidden = false;
+      say("px-pub-msg", lead + "La story n'est pas partie sur Instagram. " + err.message, "error");
+      return false;
+    }
   }
   async function storyFile() {
     const b = blob || (await new Promise((r) => $("px-story").toBlob(r, "image/png")));
@@ -791,8 +893,13 @@
       renderKeep();
       refresh();
       clearTimeout(draftTimer);
-      say("px-pub-msg", "C'est en ligne. La story est prête.", "ok");
       showUndo();
+      // Compte Instagram relié et case cochée : une story par plat publié (pas le plat en ligne resté tel quel).
+      if (state.ig && state.ig.connected && $("px-ig").checked) {
+        await sendStories(state.plats.map((x, i) => i).filter((i) => i || !state.mainLive), "C'est en ligne sur le site.");
+        return;
+      }
+      say("px-pub-msg", "C'est en ligne. La story est prête.", "ok");
       // Sur téléphone, le menu de partage s'ouvre tout seul ; si le téléphone le refuse, le bouton reste là.
       if (story && window.matchMedia("(pointer: coarse)").matches) navigator.share({ files: [story] }).catch(() => {});
     } catch (err) {
@@ -908,6 +1015,15 @@
       $("px-undo").addEventListener("click", undo);
       $("px-share").addEventListener("click", share);
       $("px-download").addEventListener("click", download);
+      $("px-ig-connect").addEventListener("click", connectIg);
+      $("px-ig-disconnect").addEventListener("click", disconnectIg);
+      $("px-ig-retry").addEventListener("click", async () => {
+        $("px-ig-retry").disabled = true;
+        await sendStories(state.igPending || [], "");
+        $("px-ig-retry").disabled = false;
+      });
+      renderIg();
+      loadIg();
       showUndo();
 
       const incoming = takeIncoming();

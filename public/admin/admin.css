@@ -1646,3 +1646,7 @@ button.section-card:hover .section-card-btn{
 .px-details summary{cursor:pointer; font-weight:600; font-size:14.5px; color:var(--green-700)}
 .px-details>.px-label{margin-top:16px}
 @media (min-width:1040px){.px-grid{grid-template-columns:minmax(0,1fr) 300px; grid-template-rows:auto 1fr; gap:26px 40px} .px-result{grid-column:2; grid-row:1 / 3} .px-details{grid-column:1; grid-row:2}}
+#px-ig-setup{margin-top:22px; grid-row:auto; grid-column:auto}
+#px-ig-setup .px-label{margin-top:14px}
+.px-steps{margin:10px 0 0; padding-left:20px; display:grid; gap:6px; font-size:14px; line-height:1.45; color:var(--muted, inherit)}
+#px-ig-zone{margin:14px 0 4px}
