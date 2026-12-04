@@ -1756,7 +1756,7 @@
       return r.top < window.innerHeight && r.bottom > 0;
     }
     function otherModalOpen() {
-      return ["cart-backdrop", "upsell-backdrop", "order-contact-backdrop"].some((id) => {
+      return ["cart-backdrop", "upsell-backdrop", "order-contact-backdrop", "noel-popup-backdrop"].some((id) => {
         const el = document.getElementById(id);
         return el && !el.hidden;
       });

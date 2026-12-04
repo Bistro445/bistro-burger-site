@@ -408,7 +408,7 @@
   function fillContact() {
     var c = state.contact || {}, form = $("#dv-contact");
     $$('input[name="type"]', form).forEach(function (r) { r.checked = r.value === c.type; });
-    ["nom", "societe", "siret", "tel", "email", "email2", "adresse", "cp", "facturation", "remarques"].forEach(function (k) { var el = form.elements[k]; if (el && c[k] != null && document.activeElement !== el) el.value = c[k]; });
+    ["prenom", "nom", "societe", "siret", "tel", "email", "email2", "adresse", "cp", "facturation", "remarques"].forEach(function (k) { var el = form.elements[k]; if (el && c[k] != null && document.activeElement !== el) el.value = c[k]; });
     $("#c-fact-same").checked = c.factSame !== false;
     $("#c-rgpd").checked = !!c.rgpd; $("#c-offres").checked = !!c.offres;
   }
@@ -429,7 +429,7 @@
   function readContact() {
     var form = $("#dv-contact"), c = {};
     var t = $('input[name="type"]:checked', form); c.type = t ? t.value : "";
-    ["nom", "societe", "siret", "tel", "email", "email2", "adresse", "cp", "facturation", "remarques"].forEach(function (k) { c[k] = (form.elements[k].value || "").trim(); });
+    ["prenom", "nom", "societe", "siret", "tel", "email", "email2", "adresse", "cp", "facturation", "remarques"].forEach(function (k) { c[k] = (form.elements[k].value || "").trim(); });
     c.ville = ($("#c-ville").value || "").trim();
     c.factSame = $("#c-fact-same").checked; c.rgpd = $("#c-rgpd").checked; c.offres = $("#c-offres").checked;
     state.contact = c; save(); return c;
@@ -476,7 +476,7 @@
     var done = $("#dv-done"); done.hidden = false;
     var mailOk = res.emailClient === "envoye";
     done.innerHTML = '<div class="dv-done"><div class="dv-done-mark" aria-hidden="true">✓</div>' +
-      "<h2>Merci " + esc(String(c.nom || "").split(" ")[0]) + ", votre devis est prêt</h2>" +
+      "<h2>Merci " + esc(c.prenom || String(c.nom || "").split(" ")[0]) + ", votre devis est prêt</h2>" +
       '<div class="dv-done-num">' + esc(res.numero) + "</div>" +
       '<p class="dv-muted">' + esc(fmtDate(ev.date)) + " à " + fmtTime(ev.time) + " · " + plural(int(ev.guests), "convive", "convives") + " · Total " + eur(res.totalTtc) + " TTC</p>" +
       '<ul class="dv-done-list">' +

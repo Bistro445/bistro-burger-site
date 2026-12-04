@@ -273,9 +273,11 @@
     function s(v) { return String(v == null ? "" : v).trim(); }
     function req(cond, field, msg) { if (!cond) { errs.push(msg); if (field) bad.push(field); } }
     req(c.type === "entreprise" || c.type === "particulier" || c.type === "association", null, "Indiquez si vous êtes une entreprise, un particulier ou une association.");
-    req(s(c.nom), "nom", "Indiquez votre nom et prénom.");
+    req(s(c.prenom), "prenom", "Indiquez votre prénom.");
+    req(s(c.nom), "nom", "Indiquez votre nom.");
     if (c.type === "entreprise") req(s(c.societe), "societe", "Indiquez le nom de votre société.");
-    var siret = s(c.siret).replace(/\s/g, ""); if (c.type === "entreprise" && siret) req(/^\d{14}$/.test(siret), "siret", "Le SIRET doit compter 14 chiffres.");
+    // SIRET obligatoire pour une entreprise (demande du restaurant, 04/12/2026).
+    var siret = s(c.siret).replace(/\s/g, ""); if (c.type === "entreprise") req(/^\d{14}$/.test(siret), "siret", siret ? "Le SIRET doit compter 14 chiffres." : "Indiquez le SIRET de votre société (14 chiffres).");
     var tel = s(c.tel).replace(/[\s.\-()]/g, ""); req(/^0[1-9]\d{8}$/.test(tel) || /^\+\d{8,15}$/.test(tel), "tel", "Indiquez un numéro de téléphone valide.");
     req(/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(s(c.email)), "email", "Indiquez une adresse e-mail valide.");
     if (s(c.email)) req(s(c.email).toLowerCase() === s(c.email2).toLowerCase(), "email2", "Les deux adresses e-mail ne sont pas identiques.");

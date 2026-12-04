@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;600;700;800&family=Geologica:ital,wght@0,400;0,500;1,400&display=swap">
 <link rel="stylesheet" href="/styles.css">
-<link rel="stylesheet" href="/devis-traiteur.css?v=20261127b">
+<link rel="stylesheet" href="/devis-traiteur.css?v=20261204">
 </head>
 <body data-home="/" data-blog-base="/blog/" data-asset-base="/" class="dv-body">
 <div style="width:100%; overflow-x:clip; color:var(--text-body); font-family:var(--font-body);">
@@ -39,7 +39,7 @@
         <a href="/#plat-du-jour" class="nav-link" style="color:var(--color-secondary); font-size:14.5px; opacity:.85;">Plat du jour</a>
         <a href="/#carte" class="nav-link" style="color:var(--color-secondary); font-size:14.5px; opacity:.85;">Notre carte</a>
         <a href="/#a-propos" class="nav-link" style="color:var(--color-secondary); font-size:14.5px; opacity:.85;">À propos</a>
-        <a href="/noel" class="nav-link" style="color:var(--color-secondary); font-size:14.5px; opacity:.85;">Noël</a>
+        <a href="/noel" class="nav-link" style="color:var(--color-secondary); font-size:14.5px; opacity:.85;">Noël 2026</a>
         <a href="/devis-traiteur" class="nav-link" style="color:var(--color-secondary); font-size:14.5px; opacity:.85;">Traiteur</a>
         <a href="/blog/index.html" class="nav-link" style="color:var(--color-secondary); font-size:14.5px; opacity:.85;">Blog</a>
         <a href="/#avis" class="nav-link" style="color:var(--color-secondary); font-size:14.5px; opacity:.85;">Avis</a>
@@ -91,19 +91,19 @@
           </div>
 
           <div class="dv-block">
-            <div class="dv-label" id="dv-date-label">Date souhaitée</div>
+            <div class="dv-label" id="dv-date-label">Date souhaitée<span class="dv-req" aria-hidden="true">*</span></div>
             <div class="dv-cal" id="dv-cal" aria-labelledby="dv-date-label"></div>
             <p class="dv-hint">Les dates grisées ne sont pas disponibles : commande au moins <span data-delay-label>48 h</span> à l'avance, les jours d'ouverture du restaurant.</p>
           </div>
 
           <div class="dv-block">
-            <div class="dv-label" id="dv-time-label">Heure de livraison ou de retrait</div>
+            <div class="dv-label" id="dv-time-label">Heure de livraison ou de retrait<span class="dv-req" aria-hidden="true">*</span></div>
             <div class="dv-chips" id="dv-times" aria-labelledby="dv-time-label"><p class="dv-hint">Choisissez d'abord une date.</p></div>
           </div>
 
           <div class="dv-grid2">
             <div class="dv-block">
-              <label class="dv-label" for="dv-guests">Nombre de convives</label>
+              <label class="dv-label" for="dv-guests">Nombre de convives<span class="dv-req" aria-hidden="true">*</span></label>
               <div class="dv-qty dv-qty-lg" data-qty-for="dv-guests">
                 <button type="button" class="dv-qty-btn" data-step="-1" aria-label="Retirer un convive">−</button>
                 <input id="dv-guests" class="dv-input dv-qty-input" type="number" inputmode="numeric" min="1" max="999" placeholder="0">
@@ -113,7 +113,7 @@
           </div>
 
           <div class="dv-block">
-            <div class="dv-label" id="dv-mode-label">Mode de remise</div>
+            <div class="dv-label" id="dv-mode-label">Mode de remise<span class="dv-req" aria-hidden="true">*</span></div>
             <div class="dv-choice2" role="radiogroup" aria-labelledby="dv-mode-label">
               <label class="dv-choice">
                 <input type="radio" name="dv-mode" value="livraison">
@@ -133,7 +133,7 @@
           </div>
 
           <div class="dv-block" id="dv-commune-wrap" hidden>
-            <label class="dv-label" for="dv-commune">Commune de livraison</label>
+            <label class="dv-label" for="dv-commune">Commune de livraison<span class="dv-req" aria-hidden="true">*</span></label>
             <select id="dv-commune" class="dv-input">
               <option value="">Choisir la commune</option>
             </select>
@@ -208,10 +208,11 @@
               <p class="dv-muted">Votre devis est créé dès que vous validez, puis envoyé à votre adresse e-mail. Le gérant vous contacte ensuite : aucun devis n'est validé sans cet échange.</p>
             </div>
             <form id="dv-contact" novalidate>
+              <p class="dv-hint dv-req-note"><span class="dv-req" aria-hidden="true">*</span> Champs obligatoires</p>
               <!-- Champ piège pour les robots : invisible, doit rester vide -->
               <div aria-hidden="true" style="position:absolute; left:-9999px; width:1px; height:1px; overflow:hidden;"><label for="c-website">Site web</label><input id="c-website" name="website" type="text" tabindex="-1" autocomplete="off"></div>
               <div class="dv-block">
-                <div class="dv-label" id="dv-type-label">Vous êtes</div>
+                <div class="dv-label" id="dv-type-label">Vous êtes<span class="dv-req" aria-hidden="true">*</span></div>
                 <div class="dv-seg" role="radiogroup" aria-labelledby="dv-type-label">
                   <label><input type="radio" name="type" value="entreprise"><span>Une entreprise</span></label>
                   <label><input type="radio" name="type" value="particulier"><span>Un particulier</span></label>
@@ -219,32 +220,33 @@
                 </div>
               </div>
               <div class="dv-grid2">
-                <div class="dv-block"><label class="dv-label" for="c-nom">Nom et prénom</label><input id="c-nom" name="nom" class="dv-input" autocomplete="name" required></div>
-                <div class="dv-block" data-company><label class="dv-label" for="c-societe">Société</label><input id="c-societe" name="societe" class="dv-input" autocomplete="organization"></div>
-                <div class="dv-block" data-company><label class="dv-label" for="c-siret">SIRET <span class="dv-opt">(facultatif)</span></label><input id="c-siret" name="siret" class="dv-input" inputmode="numeric" maxlength="17" placeholder="14 chiffres"></div>
-                <div class="dv-block"><label class="dv-label" for="c-tel">Téléphone</label><input id="c-tel" name="tel" class="dv-input" type="tel" autocomplete="tel" required placeholder="06 12 34 56 78"></div>
-                <div class="dv-block"><label class="dv-label" for="c-email">E-mail</label><input id="c-email" name="email" class="dv-input" type="email" autocomplete="email" required></div>
-                <div class="dv-block"><label class="dv-label" for="c-email2">Confirmez l'e-mail</label><input id="c-email2" name="email2" class="dv-input" type="email" autocomplete="off" required></div>
+                <div class="dv-block"><label class="dv-label" for="c-prenom">Prénom<span class="dv-req" aria-hidden="true">*</span></label><input id="c-prenom" name="prenom" class="dv-input" autocomplete="given-name" required></div>
+                <div class="dv-block"><label class="dv-label" for="c-nom">Nom<span class="dv-req" aria-hidden="true">*</span></label><input id="c-nom" name="nom" class="dv-input" autocomplete="family-name" required></div>
+                <div class="dv-block" data-company><label class="dv-label" for="c-societe">Société<span class="dv-req" aria-hidden="true">*</span></label><input id="c-societe" name="societe" class="dv-input" autocomplete="organization"></div>
+                <div class="dv-block" data-company><label class="dv-label" for="c-siret">SIRET<span class="dv-req" aria-hidden="true">*</span></label><input id="c-siret" name="siret" class="dv-input" inputmode="numeric" maxlength="17" placeholder="14 chiffres"></div>
+                <div class="dv-block"><label class="dv-label" for="c-tel">Téléphone<span class="dv-req" aria-hidden="true">*</span></label><input id="c-tel" name="tel" class="dv-input" type="tel" autocomplete="tel" required placeholder="06 12 34 56 78"></div>
+                <div class="dv-block"><label class="dv-label" for="c-email">E-mail<span class="dv-req" aria-hidden="true">*</span></label><input id="c-email" name="email" class="dv-input" type="email" autocomplete="email" required></div>
+                <div class="dv-block"><label class="dv-label" for="c-email2">Confirmez l'e-mail<span class="dv-req" aria-hidden="true">*</span></label><input id="c-email2" name="email2" class="dv-input" type="email" autocomplete="off" required></div>
               </div>
               <fieldset class="dv-fieldset" id="dv-delivery-fields">
                 <legend class="dv-label">Adresse de livraison</legend>
                 <div class="dv-grid2">
-                  <div class="dv-block dv-span2"><label class="dv-label dv-label-sm" for="c-adr">Adresse</label><input id="c-adr" name="adresse" class="dv-input" autocomplete="street-address"></div>
-                  <div class="dv-block"><label class="dv-label dv-label-sm" for="c-cp">Code postal</label><input id="c-cp" name="cp" class="dv-input" inputmode="numeric" maxlength="5" autocomplete="postal-code"></div>
-                  <div class="dv-block"><label class="dv-label dv-label-sm" for="c-ville">Commune</label><input id="c-ville" name="ville" class="dv-input" readonly></div>
+                  <div class="dv-block dv-span2"><label class="dv-label dv-label-sm" for="c-adr">Adresse<span class="dv-req" aria-hidden="true">*</span></label><input id="c-adr" name="adresse" class="dv-input" autocomplete="street-address"></div>
+                  <div class="dv-block"><label class="dv-label dv-label-sm" for="c-cp">Code postal<span class="dv-req" aria-hidden="true">*</span></label><input id="c-cp" name="cp" class="dv-input" inputmode="numeric" maxlength="5" autocomplete="postal-code"></div>
+                  <div class="dv-block"><label class="dv-label dv-label-sm" for="c-ville">Commune<span class="dv-req" aria-hidden="true">*</span></label><input id="c-ville" name="ville" class="dv-input" readonly></div>
                 </div>
               </fieldset>
               <div class="dv-block">
                 <label class="dv-check"><input type="checkbox" id="c-fact-same" checked><span class="dv-check-box" aria-hidden="true"></span><span>Adresse de facturation identique</span></label>
               </div>
-              <div class="dv-block" id="dv-fact-wrap" hidden><label class="dv-label" for="c-fact">Adresse de facturation</label><textarea id="c-fact" name="facturation" class="dv-input" rows="2"></textarea></div>
+              <div class="dv-block" id="dv-fact-wrap" hidden><label class="dv-label" for="c-fact">Adresse de facturation<span class="dv-req" aria-hidden="true">*</span></label><textarea id="c-fact" name="facturation" class="dv-input" rows="2"></textarea></div>
               <div class="dv-block">
                 <label class="dv-label" for="c-rem">Remarques, allergies, accès <span class="dv-opt">(facultatif)</span></label>
                 <textarea id="c-rem" name="remarques" class="dv-input" rows="3" maxlength="1000" placeholder="Code d'accès, étage, allergies à signaler…"></textarea>
                 <p class="dv-hint dv-right"><span id="c-rem-count">0</span> / 1 000</p>
               </div>
               <div class="dv-block dv-consents">
-                <label class="dv-check"><input type="checkbox" name="rgpd" id="c-rgpd"><span class="dv-check-box" aria-hidden="true"></span><span>J'accepte que Bistro Burger utilise ces informations pour établir et suivre mon devis.</span></label>
+                <label class="dv-check"><input type="checkbox" name="rgpd" id="c-rgpd"><span class="dv-check-box" aria-hidden="true"></span><span>J'accepte que Bistro Burger utilise ces informations pour établir et suivre mon devis.<span class="dv-req" aria-hidden="true">*</span></span></label>
                 <label class="dv-check"><input type="checkbox" name="offres" id="c-offres"><span class="dv-check-box" aria-hidden="true"></span><span>Je souhaite recevoir les offres traiteur de Bistro Burger <span class="dv-opt">(facultatif)</span>.</span></label>
               </div>
               <p class="dv-rgpd">Bistro Burger, responsable du traitement, utilise ces informations uniquement pour établir et suivre votre devis. Elles sont conservées 3 ans après le dernier contact. Vous pouvez y accéder, les corriger ou demander leur suppression en écrivant à brasserie.zone.avon@gmail.com. Voir notre <a href="/confidentialite.html">politique de confidentialité</a>.</p>
@@ -329,8 +331,9 @@
 </div>
 <script src="/hours.js"></script>
 <script src="/data.generated.js"></script>
-<script src="/script.js?v=20261120"></script>
-<script src="/devis-catalogue.js?v=20261127c"></script>
-<script src="/devis-traiteur.js?v=20261127b"></script>
+<script src="/script.js?v=20261204"></script>
+<script src="/noel-popup.js?v=20261204"></script>
+<script src="/devis-catalogue.js?v=20261204"></script>
+<script src="/devis-traiteur.js?v=20261204"></script>
 </body>
 </html>

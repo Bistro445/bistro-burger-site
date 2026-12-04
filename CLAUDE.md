@@ -95,6 +95,11 @@ fichier public `data.generated.js`. Mise en service : exécuter **une seule fois
 - PDF : lib/pdfDevis.js (générateur écrit à la main, SANS dépendance npm : package-lock.json ne peut pas être mis à
   jour sur ce PC sans Node). Joint à l'e-mail du client, à la copie au restaurant et au renvoi depuis l'admin ;
   téléchargeable sur `/devis-traiteur/d/<jeton>/pdf`. Logo : lib/devis-logo.jpg (JPEG sur fond vert).
+- Corrections du 04/12/2026 : prénom et nom séparés dans le formulaire (la table `devis` n'a qu'une colonne `nom` :
+  le serveur y range « Prénom Nom ») ; SIRET obligatoire (14 chiffres) pour une entreprise ; astérisque sur les champs
+  obligatoires ; dans le devis (page et PDF), le contenu de chaque formule est écrit en paragraphe, pas en liste.
+- Popup « Noël 2026 » (public/noel-popup.js) sur l'accueil et la page devis : une fois par visite, s'arrête seul
+  après le 31/12/2026 ou si « Page visible » est décochée dans l'admin « Page Noël ». À retirer des 2 pages en janvier.
 - Pas encore fait : relance automatique à 3 jours, versions modifiées par le restaurant, gestion du catalogue
   depuis l'admin.
 

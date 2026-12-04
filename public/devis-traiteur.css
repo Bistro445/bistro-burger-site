@@ -295,3 +295,6 @@ select.dv-input { appearance: none; -webkit-appearance: none; background-image: 
 .dv-noel-sub { font-family: var(--font-heading); font-weight: 700; font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: #B5651D; margin-bottom: 4px; }
 .dv-noel-box ul { margin: 0; padding-left: 18px; font-size: 14.5px; line-height: 1.7; }
 @media (max-width: 640px) { .dv-noel-cols { grid-template-columns: 1fr; } }
+/* Champs obligatoires (04/12/2026) */
+.dv-req { color: #B5651D; font-weight: 700; margin-left: 3px; }
+.dv-req-note { margin: 0 0 14px; }

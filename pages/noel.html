@@ -26,7 +26,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;600;700;800;900&family=Geologica:ital,wght@0,400;0,500;0,600;1,400&display=swap">
 <link rel="stylesheet" href="/styles.css">
-<link rel="stylesheet" href="/noel.css?v=20261127d">
+<link rel="stylesheet" href="/noel.css?v=20261204">
 </head>
 <body data-home="/" data-blog-base="/blog/" data-asset-base="/" class="nl-body">
 <div style="width:100%; overflow-x:clip; color:var(--text-body); font-family:var(--font-body);">
@@ -48,7 +48,7 @@
         <a href="/#plat-du-jour" class="nav-link" style="color:var(--color-secondary); font-size:14.5px; opacity:.85;">Plat du jour</a>
         <a href="/#carte" class="nav-link" style="color:var(--color-secondary); font-size:14.5px; opacity:.85;">Notre carte</a>
         <a href="/#a-propos" class="nav-link" style="color:var(--color-secondary); font-size:14.5px; opacity:.85;">À propos</a>
-        <a href="/noel" class="nav-link" style="color:var(--color-secondary); font-size:14.5px; opacity:.85;">Noël</a>
+        <a href="/noel" class="nav-link" style="color:var(--color-secondary); font-size:14.5px; opacity:.85;">Noël 2026</a>
         <a href="/devis-traiteur" class="nav-link" style="color:var(--color-secondary); font-size:14.5px; opacity:.85;">Traiteur</a>
         <a href="/blog/index.html" class="nav-link" style="color:var(--color-secondary); font-size:14.5px; opacity:.85;">Blog</a>
         <a href="/#avis" class="nav-link" style="color:var(--color-secondary); font-size:14.5px; opacity:.85;">Avis</a>
@@ -122,37 +122,20 @@
     </div>
   </nav>
 
-  <!-- ============ 2. POUR QUI ? ============ -->
-  <section class="nl-band nl-cream" aria-labelledby="nl-pourqui">
+  <!-- ============ 2. EN RÉSUMÉ (1re page de BB-Noel-2026-Presentation-des-offres.pdf, demande du 04/12/2026) ============ -->
+  <section class="nl-band nl-cream" aria-labelledby="nl-resume-t">
     <div class="nl-wrap">
-      <h2 id="nl-pourqui" class="nl-title"><span class="nl-sq" aria-hidden="true"></span>Pour qui&nbsp;?</h2>
-      <p class="nl-intro">Associations, entreprises, commerciaux, familles : chacun trouve sa formule pour fêter la fin d'année autour d'une bonne table.</p>
-      <div class="nl-who">
-        <a class="nl-who-card" href="#groupe" data-track="pourqui-associations">
-          <svg class="nl-ico" viewBox="0 0 48 48" aria-hidden="true"><circle cx="16" cy="16" r="6"/><circle cx="32" cy="16" r="6"/><path d="M4 40c0-7 5-12 12-12s12 5 12 12M20 40c0-7 5-12 12-12s12 5 12 12"/></svg>
-          <span class="nl-who-title">Associations et clubs</span>
-          <span class="nl-who-text">Le repas qui clôt la saison, pour remercier les bénévoles et réunir les adhérents.</span>
-          <span class="nl-who-go">Repas de groupe <span aria-hidden="true">→</span></span>
-        </a>
-        <a class="nl-who-card" href="#traiteur" data-track="pourqui-entreprises">
-          <svg class="nl-ico" viewBox="0 0 48 48" aria-hidden="true"><rect x="6" y="14" width="36" height="26" rx="3"/><path d="M17 14v-4h14v4M6 25h36"/></svg>
-          <span class="nl-who-title">Entreprises et CSE</span>
-          <span class="nl-who-text">Le repas d'équipe de Noël, au restaurant ou dans vos locaux de la zone d'Avon.</span>
-          <span class="nl-who-go">Groupe ou traiteur <span aria-hidden="true">→</span></span>
-        </a>
-        <a class="nl-who-card" href="#menu-fetes" data-track="pourqui-commerciaux">
-          <svg class="nl-ico" viewBox="0 0 48 48" aria-hidden="true"><path d="M8 30V18h6l8-6h6l12 12-6 6"/><path d="M14 30l8 8 4-4 4 4 4-4 4 4M14 18l8 8"/></svg>
-          <span class="nl-who-title">Commerciaux</span>
-          <span class="nl-who-text">Invitez vos clients à table : un bon repas marque plus qu'une carte de vœux.</span>
-          <span class="nl-who-go">Menu de fêtes <span aria-hidden="true">→</span></span>
-        </a>
-        <a class="nl-who-card" href="#privatisation" data-track="pourqui-arbre">
-          <svg class="nl-ico" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4l10 14h-5l9 12h-6l8 10H8l8-10h-6l9-12h-5z"/><path d="M24 40v4"/></svg>
-          <span class="nl-who-title">Arbre de Noël</span>
-          <span class="nl-who-text">Le restaurant rien que pour votre groupe, l'après-midi ou le soir.</span>
-          <span class="nl-who-go">Privatisation <span aria-hidden="true">→</span></span>
-        </a>
-      </div>
+      <h2 id="nl-resume-t" class="nl-title"><span class="nl-sq" aria-hidden="true"></span>En résumé</h2>
+      <p class="nl-intro">Associations, entreprises, commerciaux, familles&nbsp;: chacun trouve ici une formule pour fêter la fin d'année autour d'une bonne table. Une fiche par offre, avec ce qu'elle comprend et comment réserver.</p>
+      <ol class="nl-sommaire">
+        <li><a href="#menu-fetes" data-track="resume-fetes"><span class="nl-som-n">02</span><span><strong>Menu de fêtes · 16 &amp; 17 décembre</strong>Le menu en 5 temps à <span data-noel="fetes_prix">50</span>&nbsp;€&nbsp;: deux menus au choix, café ou digestif compris.</span></a></li>
+        <li><a href="#groupe" data-track="resume-groupe"><span class="nl-som-n">03</span><span><strong>Repas de groupe</strong>Le menu en 3 temps à <span data-noel="groupe_prix">35</span>&nbsp;€, pour 10 personnes minimum.</span></a></li>
+        <li><a href="#privatisation" data-track="resume-arbre"><span class="nl-som-n">04</span><span><strong>Privatisation · arbre de Noël</strong>Le restaurant rien que pour vous, l'après-midi ou le soir.</span></a></li>
+        <li><a href="#traiteur" data-track="resume-traiteur"><span class="nl-som-n">05</span><span><strong>Traiteur en entreprise</strong>Votre repas de fin d'année servi dans vos locaux.</span></a></li>
+        <li><a href="#emporter" data-track="resume-emporter"><span class="nl-som-n">06</span><span><strong>Noël à emporter ou livré</strong>Le menu de Noël, à la maison.</span></a></li>
+        <li><a href="#buffet" data-track="resume-buffet"><span class="nl-som-n">07</span><span><strong>Buffet du lendemain</strong>Sur commande, pour souffler après la fête.</span></a></li>
+        <li><a href="#infos" data-track="resume-infos"><span class="nl-som-n">08</span><span><strong>Réserver, nous contacter</strong>Le récap des formules et les infos pratiques.</span></a></li>
+      </ol>
     </div>
   </section>
 
@@ -162,7 +145,10 @@
       <div class="nl-fetes-head">
         <div>
           <span class="nl-label nl-label-light">Fiche 02 · Au restaurant</span>
-          <h2 id="nl-fetes-t" class="nl-big">Menu de fêtes</h2>
+          <div class="nl-fetes-title">
+            <h2 id="nl-fetes-t" class="nl-big">Menu de fêtes</h2>
+            <a href="#" class="nl-dl-chip nl-dl" data-doc="offres" data-track="fetes-titre-pdf">Télécharger le menu</a>
+          </div>
           <p class="nl-fetes-sub">Mercredi 16 et jeudi 17 décembre 2026</p>
         </div>
         <div class="nl-price-tag"><span class="nl-price"><span data-noel="fetes_prix">50</span>&nbsp;€</span><span class="nl-price-u">par personne, café ou digestif compris</span></div>
@@ -197,6 +183,7 @@
         </article>
       </div>
       <p class="nl-intro nl-intro-light"><strong>Pour finir&nbsp;:</strong> café ou digestif, compris dans le menu.</p>
+
 
       <div class="nl-fetes-cta">
         <a href="tel:+33465848918" class="btn btn-cream nl-btn-lg" data-track="fetes-reserver">Réserver ma table · 04 65 84 89 18</a>

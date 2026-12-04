@@ -95,7 +95,7 @@ function cleanContact(c, ev) {
   c = c || {};
   const out = {
     type: ["entreprise", "particulier", "association"].indexOf(c.type) > -1 ? c.type : "",
-    nom: str(c.nom, 120), societe: str(c.societe, 160), siret: str(c.siret, 20),
+    prenom: str(c.prenom, 60), nom: str(c.nom, 120), societe: str(c.societe, 160), siret: str(c.siret, 20),
     tel: str(c.tel, 30), email: str(c.email, 160).toLowerCase(), email2: str(c.email2, 160).toLowerCase(),
     adresse: str(c.adresse, 200), cp: str(c.cp, 5), ville: str(c.ville, 80),
     factSame: c.factSame !== false, facturation: str(c.facturation, 400), remarques: str(c.remarques, 1000),
@@ -201,7 +201,8 @@ module.exports = async (req, res) => {
 
   const row = {
     created_at: now, numero, token, statut: "nouveau", valide_jusqu: addDays(parisToday(), D.CONFIG.validityDays),
-    type_client: contact.type, nom: contact.nom, societe: contact.societe || null, siret: contact.siret ? contact.siret.replace(/\s/g, "") : null,
+    // Une seule colonne « nom » dans la table : « Prénom Nom » (les e-mails prennent le premier mot comme prénom).
+    type_client: contact.type, nom: (contact.prenom + " " + contact.nom).trim(), societe: contact.societe || null, siret: contact.siret ? contact.siret.replace(/\s/g, "") : null,
     telephone: contact.tel, email: contact.email, adresse: contact.adresse || null, code_postal: contact.cp || null, ville: contact.ville || null,
     facturation: contact.facturation || null, remarques: contact.remarques || null, consentement: contact.rgpd, offres: contact.offres,
     date_evenement: ev.date, heure: D.fmtTime(ev.time), convives: ev.guests, mode: ev.mode, commune: ev.commune || null,
