@@ -514,11 +514,21 @@
     g.lineWidth = 3;
     for (const [x, y, r] of circles) { g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke(); }
   }
-  // Réduit le texte jusqu'à ce qu'il tienne au-dessus de « limit », puis le dessine.
-  function fit(body, limit) {
+  // Place le bloc de texte entre « top » et « bottom » : réduit s'il est trop long ; sinon l'agrandit un peu
+  // (jusqu'à « grow ») et le centre, pour que l'espace libre se répartisse en haut et en bas (demande du 04/12/2026).
+  // body(s, paint, start) dessine à partir de la ligne de base « start » et renvoie le bas du bloc ; « asc » = hauteur
+  // de la première ligne au-dessus de sa ligne de base.
+  function place(body, top, bottom, grow, asc) {
+    const room = bottom - top;
+    const height = (s) => body(s, false, top + asc * s) - top;
     let s = 1;
-    while (s > 0.4 && body(s, false) > limit) s -= 0.03;
-    body(s, true);
+    if (height(1) > room) {
+      while (s > 0.4 && height(s) > room) s -= 0.03;
+      body(s, true, top + asc * s);
+      return;
+    }
+    while (s + 0.03 <= grow && height(s + 0.03) <= room * 0.9) s += 0.03;
+    body(s, true, top + asc * s + (room - height(s)) / 2);
   }
 
   function drawGreen(g, p, i) {
@@ -527,7 +537,7 @@
     f.addColorStop(0, "#1a6b5d"); f.addColorStop(0.45, GREEN); f.addColorStop(1, "#0c443b");
     g.fillStyle = f;
     g.fillRect(0, 0, W, H);
-    let y0 = 600;
+    let y0 = 605;
     if (photo) {
       const ph = 800, r = Math.max(W / photo.width, ph / photo.height), w = photo.width * r, h = photo.height * r;
       g.save(); g.beginPath(); g.rect(0, 0, W, ph); g.clip();
@@ -548,8 +558,8 @@
     }
     drawLogo(g, M, photo ? 120 : 170, photo ? 270 : 380);
     const L = W - 2 * M;
-    fit((s, paint) => {
-      let y = y0;
+    place((s, paint, start) => {
+      let y = start;
       const put = (t, x, yy) => { if (paint) g.fillText(t, x, yy); };
       g.fillStyle = SOFT; g.font = `italic 400 ${52 * s}px Geologica`; put(greenKicker(i), M, y);
       y += 110 * s; g.fillStyle = CREAM; g.font = `800 ${92 * s}px Rubik`;
@@ -588,18 +598,30 @@
         g.textBaseline = "middle"; g.fillText(t, M + 76 * s, cy + 2); g.textBaseline = "alphabetic";
       }
       return y + h;
-    }, 1780);
+    }, y0 - 45, 1780, 1.3, 45);
   }
 
+  // Taille du texte : réduit s'il dépasse « room », sinon agrandi un peu (jusqu'à « grow »). Renvoie l'échelle et la hauteur.
+  function sizeText(body, room, grow, asc) {
+    const height = (s) => body(s, false, asc * s);
+    let s = 1;
+    if (height(1) > room) while (s > 0.4 && height(s) > room) s -= 0.03;
+    else while (s + 0.03 <= grow && height(s + 0.03) <= room * 0.9) s += 0.03;
+    return { s, h: height(s) };
+  }
+  const logoHeight = (w, fallback) => (logo.naturalWidth ? (w * logo.naturalHeight) / logo.naturalWidth : fallback);
+
+  // Carte crème : la carte prend la hauteur de son texte, et l'ensemble (logo, carte, « Dispo ») est centré
+  // sur la story, pour que l'espace libre se répartisse en haut et en bas (demande du 04/12/2026).
   function drawCard(g, p, i) {
     plainGround(g, pick(CARD_RINGS));
-    drawLogo(g, 258, 333, 563);
-    const x = 71, y = 743, w = 938, h = 858, tx = 134, L = w - 126;
-    box(g, x, y, w, h, 36, CREAM);
+    const x = 71, w = 938, tx = 134, L = w - 126, asc = 30;
     const [t, st] = titles(p), desc = storyDesc(p, st);
-    fit((s, paint) => {
-      let yy = y + 92;
-      const put = (a, b) => { if (paint) g.fillText(a, tx, b); };
+    const a = cleanPrice(p.surPlace), b = cleanPrice(p.emporter);
+    const cells = a && b ? [["Sur place", a], ["À emporter", b]] : a ? [["Prix", a]] : b ? [["À emporter", b]] : [];
+    const body = (s, paint, start) => {
+      let yy = start;
+      const put = (u, v) => { if (paint) g.fillText(u, tx, v); };
       g.fillStyle = "#3F7D71"; g.font = "600 31px Rubik";
       if ("letterSpacing" in g) g.letterSpacing = "2px";
       put(cardKicker(i), yy);
@@ -608,40 +630,44 @@
       for (const l of wrap(g, t, L)) { put(l, yy); yy += 80 * s; }
       if (st) { yy -= 8 * s; g.font = `700 ${42 * s}px Rubik`; for (const l of wrap(g, st, L)) { put(l, yy); yy += 50 * s; } }
       if (desc) { yy += 26 * s; g.font = `400 ${33 * s}px Geologica`; for (const l of wrap(g, desc, L)) { put(l, yy); yy += 44 * s; } }
-      return yy;
-    }, 1400);
-    const a = cleanPrice(p.surPlace), b = cleanPrice(p.emporter);
-    const cells = a && b ? [["Sur place", a], ["À emporter", b]] : a ? [["Prix", a]] : b ? [["À emporter", b]] : [];
+      // La dernière ligne descend sous sa ligne de base : on ne compte que le nécessaire.
+      return yy - 20 * s;
+    };
+    const { s, h: th } = sizeText(body, cells.length ? 570 : 765, 1.3, asc);
+    const lh = logoHeight(563, 300);
+    const cardH = 62 + th + (cells.length ? 60 + 148 : 0) + 50;
+    const top = Math.max(110, (H - (lh + 110 + cardH + 40 + 86)) / 2);
+    drawLogo(g, 258, top, 563);
+    const y = top + lh + 110;
+    box(g, x, y, w, cardH, 36, CREAM);
+    body(s, true, y + 62 + asc * s);
+    const py = y + cardH - 50 - 148;
     const lc = cells.length > 1 ? (L - 22) / 2 : L;
     g.textAlign = "center";
     cells.forEach(([n, v], k) => {
       const cx = tx + k * (lc + 22);
-      box(g, cx, 1410, lc, 148, 22, GREEN);
-      g.fillStyle = CREAM; g.font = "400 27px Geologica"; g.fillText(n, cx + lc / 2, 1456);
-      g.font = "800 64px Rubik"; g.fillText(v + "€", cx + lc / 2, 1528);
+      box(g, cx, py, lc, 148, 22, GREEN);
+      g.fillStyle = CREAM; g.font = "400 27px Geologica"; g.fillText(n, cx + lc / 2, py + 46);
+      g.font = "800 64px Rubik"; g.fillText(v + "€", cx + lc / 2, py + 118);
     });
     const hor = (p.horaire || "").replace(/^servie?s?\s+/i, ""), d = available() + (hor ? ", " + hor : "");
+    const pill = y + cardH + 40;
     g.font = "600 36px Geologica";
     const lp = Math.min(W - 140, g.measureText(d).width + 90);
     g.strokeStyle = "rgba(237,224,211,.7)"; g.lineWidth = 3;
-    g.beginPath(); g.roundRect((W - lp) / 2, 1640, lp, 86, 43); g.stroke();
-    g.fillStyle = CREAM; g.fillText(d, W / 2, 1696, lp - 60);
+    g.beginPath(); g.roundRect((W - lp) / 2, pill, lp, 86, 43); g.stroke();
+    g.fillStyle = CREAM; g.fillText(d, W / 2, pill + 56, lp - 60);
     g.textAlign = "left";
   }
 
+  // Annonce : même principe, logo, date, texte et prix forment un bloc centré sur la story.
   function drawAnnounce(g, p) {
     plainGround(g, pick(ANNOUNCE_RINGS));
+    const [t, st] = titles(p), desc = storyDesc(p, st), L = W - 190, asc = 40;
     g.textAlign = "center";
-    drawLogo(g, 370, 261, 340);
-    const d = dateFr(state.date || today()).toUpperCase();
-    g.font = "700 38px Rubik";
-    const ld = g.measureText(d).width + 90;
-    box(g, (W - ld) / 2, 497, ld, 84, 42, CREAM);
-    g.fillStyle = GREEN; g.fillText(d, W / 2, 553);
-    const [t, st] = titles(p), desc = storyDesc(p, st), L = W - 190;
-    fit((s, paint) => {
-      let y = 680;
-      const put = (a, b) => { if (paint) g.fillText(a, W / 2, b); };
+    const body = (s, paint, start) => {
+      let y = start;
+      const put = (u, v) => { if (paint) g.fillText(u, W / 2, v); };
       g.fillStyle = SOFT; g.font = "400 46px Geologica"; put($("px-phrase").value.trim() || autoPhrase(), y);
       y += 142 * s; g.fillStyle = CREAM; g.font = `800 ${118 * s}px Rubik`;
       for (const l of wrap(g, t, L)) { put(l, y); y += 122 * s; }
@@ -649,8 +675,20 @@
       y -= 14 * s; if (paint) g.fillRect(W / 2 - 68, y, 136, 5);
       if (desc) { y += 92 * s; g.fillStyle = CREAM; g.font = `400 ${43 * s}px Geologica`; for (const l of wrap(g, desc, L)) { put(l, y); y += 61 * s; } }
       return y;
-    }, 1420);
+    };
+    const { s, h: th } = sizeText(body, 770, 1.2, asc);
     const a = cleanPrice(p.surPlace), b = cleanPrice(p.emporter), v = a || b ? (a || b) + "€" : "", R = ["Réservation", "conseillée"];
+    const lh = logoHeight(340, 190);
+    const top = Math.max(120, (H - (lh + 40 + 84 + 59 + th + 37 + 142 + (b ? 100 : 0))) / 2);
+    drawLogo(g, 370, top, 340);
+    const dy = top + lh + 40, d = dateFr(state.date || today()).toUpperCase();
+    g.font = "700 38px Rubik";
+    const ld = g.measureText(d).width + 90;
+    box(g, (W - ld) / 2, dy, ld, 84, 42, CREAM);
+    g.fillStyle = GREEN; g.fillText(d, W / 2, dy + 56);
+    const ty = dy + 84 + 59;
+    body(s, true, ty + asc * s);
+    const pr = ty + th + 37;
     g.textAlign = "left";
     g.font = "800 140px Rubik";
     const lv = v ? g.measureText(v).width + 40 : 0;
@@ -658,15 +696,15 @@
     const lr = Math.max(...R.map((r) => g.measureText(r).width)) + 86;
     let x = (W - lv - lr) / 2;
     g.fillStyle = CREAM;
-    if (v) { g.font = "800 140px Rubik"; g.fillText(v, x, 1567); }
+    if (v) { g.font = "800 140px Rubik"; g.fillText(v, x, pr + 120); }
     x += lv;
     g.strokeStyle = CREAM; g.lineWidth = 4;
-    g.beginPath(); g.roundRect(x, 1447, lr, 142, 48); g.stroke();
+    g.beginPath(); g.roundRect(x, pr, lr, 142, 48); g.stroke();
     g.font = "600 40px Rubik";
-    R.forEach((r, k) => g.fillText(r, x + 43, 1508 + k * 48));
+    R.forEach((r, k) => g.fillText(r, x + 43, pr + 61 + k * 48));
     if (b) {
       g.textAlign = "center"; g.font = "600 40px Geologica";
-      g.fillText(a ? "sur place · " + b + "€ à emporter" : "à emporter", W / 2, 1665);
+      g.fillText(a ? "sur place · " + b + "€ à emporter" : "à emporter", W / 2, pr + 218);
       g.textAlign = "left";
     }
   }
