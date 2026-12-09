@@ -138,8 +138,10 @@ fichier public `data.generated.js`. Mise en service : exécuter **une seule fois
   (`public/admin/platdujour-descriptions.js`, `PlatDescriptions.propose(intitulé, version)`), à partir de l'intitulé découpé en plat,
   sauce et accompagnements ; « Relancer » change de tournure. Un clic en choisit une, elle reste modifiable. Ton chaleureux et familial.
   **Choix du restaurant le 09/12/2026 : gratuit, pas de clé payante** (une version par Claude via le serveur a été en ligne quelques
-  heures puis retirée). Pour enrichir : ajouter des lignes dans RECIPES / MAIN (phrase par plat) et DEFS (ce qu'est un produit par
-  définition, pour « Bon à savoir »). Règle du site : rien d'inventé (ni origine, ni « fait maison », ni ingrédient non écrit).
+  heures puis retirée). **Aucune formule passe-partout** (« plat généreux », « savoureux », « gourmand », « plein de saveurs »,
+  « à partager en famille »… retirées à la demande du restaurant le 09/12/2026). Pour enrichir : ajouter des lignes dans DISHES
+  (ce qu'est le plat par définition) et DEFS (ce qu'est un produit, pour « Bon à savoir »). Plat inconnu : aucune phrase ajoutée.
+  Règle du site : rien d'inventé (ni origine, ni « fait maison », ni allergène, ni ingrédient non écrit).
 - Story : **une image pour le plat du jour, une autre pour toutes les suggestions** (demande du 09/12/2026 ; onglets « Image du plat du
   jour / des suggestions »). Une rubrique vide n'a pas d'image ; dans une image, un prix vide (sur place ou à emporter), une description
   ou un horaire vides ne sont pas dessinés et le texte se resserre / s'agrandit (`menu()` + `fit()`). 3 modèles (Carte crème, Fond vert
