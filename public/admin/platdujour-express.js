@@ -290,7 +290,7 @@
       gen, genZone(p, i),
       el("div", { className: "px-prices", id: "px-prices" + i },
         field(p, i, "surPlace", "Prix sur place (€)", { placeholder: "16" }),
-        field(p, i, "emporter", "Prix à emporter (€)", { placeholder: "facultatif" })),
+        field(p, i, "emporter", "Prix à emporter (€)", { placeholder: "Ex. : 15" })),
       el("p", { className: "px-warn", id: "px-price-warn" + i, hidden: true }));
     if (!i) {
       box.append(field(p, i, "horaire", "Horaire (facultatif)", { placeholder: "Ex. : Servi de 12h à 14h" }));
@@ -361,7 +361,9 @@
       const name = i ? "la suggestion " + (p.titre.trim() ? "« " + p.titre.trim() + " »" : i) : "le plat du jour";
       if (!p.titre.trim()) return [i ? "Il manque l'intitulé de la suggestion " + i + "." : "Écrivez le plat du jour.", "px-f" + i + "-titre"];
       if (badPrice(p)) return ["Le prix pour " + name + " n'est pas lisible. Écrivez par exemple 17 ou 16,90.", "px-f" + i + "-surPlace"];
-      if (!priceText(p)) return ["Il manque le prix pour " + name + ".", "px-f" + i + "-surPlace"];
+      // Les deux prix sont obligatoires : chaque visuel affiche « Sur place » ET « À emporter » (demande du 09/12/2026).
+      if (!cleanPrice(p.surPlace)) return ["Il manque le prix sur place pour " + name + ".", "px-f" + i + "-surPlace"];
+      if (!cleanPrice(p.emporter)) return ["Il manque le prix à emporter pour " + name + ".", "px-f" + i + "-emporter"];
     }
     // Sans suggestion, la page d'accueil afficherait son texte de secours (un burger et un prix périmés).
     if (!buildValue().suggestions.length) return ["Le site a besoin d'au moins une suggestion. Ajoutez-en une.", ""];
@@ -408,7 +410,11 @@
     state.plats.forEach((p, i) => {
       const warn = $("px-price-warn" + i);
       if (!warn) return;
-      const text = badPrice(p) ? "Prix illisible. Écrivez par exemple 17 ou 16,90." : priceText(p) || !p.titre.trim() ? "" : "Il manque le prix.";
+      const a = cleanPrice(p.surPlace), b = cleanPrice(p.emporter);
+      const text = badPrice(p) ? "Prix illisible. Écrivez par exemple 17 ou 16,90."
+        : !p.titre.trim() || (a && b) ? ""
+        : !a && !b ? "Il manque les deux prix (sur place et à emporter)."
+        : !a ? "Il manque le prix sur place." : "Il manque le prix à emporter.";
       warn.textContent = text;
       warn.hidden = !text;
       $("px-prices" + i).classList.toggle("is-missing", !!text);
