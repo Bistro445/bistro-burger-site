@@ -135,6 +135,10 @@ fichier public `data.generated.js`. Mise en service : exécuter **une seule fois
   jamais le texte du plat. « Demander une modification » : petite discussion SANS IA (`runCommand`, règles simples :
   prix, nom, accompagnement, description, horaire, accroche, modèle, date, photo, « suggestion 1 », « annule », « aide »).
   Une consigne non comprise reçoit « Je n'ai pas compris » ; rien n'est publié avant « Publier ».
+- « Autre description » (09/12/2026) : bouton + « autre description » dans la discussion ; 5 versions par plat (`PlatDescriptions.variants`,
+  la 1re = version d'origine, la dernière = courte), version gardée dans `p.descV`. Le texte n'est recopié que s'il est donné
+  clairement (« description : … », entre guillemets, « remplace la description par … ») ; une consigne (« modifie la description pour… »)
+  n'est plus recopiée : l'outil répond qu'il ne sait pas réécrire sans IA. « Description plus courte » garde la 1re phrase.
 - Pas de programmation : publier un plat daté d'un autre jour remplace tout de suite celui en ligne (l'admin l'indique).
 - **Stories Instagram automatiques** (04/12/2026) : `lib/instagram.js` + `api/admin/instagram.js`, API officielle Meta
   « Instagram API with Instagram login » (graph.instagram.com, `media_type=STORIES`, JPEG uniquement). L'admin envoie le JPEG,

@@ -157,26 +157,40 @@ window.PlatDescriptions = (() => {
     for (const c of t) sum += c.charCodeAt(0);
     return OTHERS[sum % OTHERS.length];
   }
+  const lower = (s) => s.charAt(0).toLowerCase() + s.slice(1);
   // « à la crème de boursin », « sauce poivre » : la sauce écrite dans le nom a droit à sa phrase.
-  function sauce(title) {
+  function sauceName(title) {
     const m = title.match(/(?:^|[\s,])((?:cr[èe]me|sauce)\s+(?!fra[îi]che|br[ûu]l[ée]e|blanche|et\s|avec\s|aux?\s).+)$/i);
-    if (!m) return "";
-    const name = m[1].split(/,|\s(?:et|avec)\s/i)[0].trim();
-    return " La " + name.charAt(0).toLowerCase() + name.slice(1) + " apporte la touche de gourmandise.";
+    return m ? lower(m[1].split(/,|\s(?:et|avec)\s/i)[0].trim()) : "";
   }
-  function garnish(rest) {
-    const low = rest.charAt(0).toLowerCase() + rest.slice(1);
-    const items = low.split(/,\s*|\s+et\s+/).map((s) => {
+  // Garniture avec ses articles (« des frites et de la salade »), ou "" si un des mots n'est pas connu.
+  function sides(rest) {
+    const items = lower(rest).split(/,\s*|\s+et\s+/).map((s) => {
       const a = ARTICLES.find(([re]) => re.test(s));
       return a ? a[1] + s : "";
     });
-    if (items.some((s) => !s)) return ". Dans l'assiette : " + low + ".";
+    if (items.some((s) => !s)) return "";
     const last = items.pop();
-    return ", à déguster avec " + (items.length ? items.join(", ") + " et " : "") + last + ".";
+    return (items.length ? items.join(", ") + " et " : "") + last;
   }
-  // Description complète : le plat, sa garniture, puis sa sauce.
-  function write(title, rest) {
-    return title.trim() ? intro(title) + (rest ? garnish(rest) : ".") + sauce(title) : "";
+  // Plusieurs versions de la description, pour le bouton « Autre description ». La première est la version
+  // d'origine (le plat, sa garniture, puis sa sauce) ; la dernière est la version courte. Même règle : rien d'inventé.
+  function variants(title, rest) {
+    if (!title.trim()) return [""];
+    const i = intro(title), sauce = sauceName(title), low = rest ? lower(rest) : "", art = rest ? sides(rest) : "";
+    const v = [
+      i + (rest ? (art ? ", à déguster avec " + art + "." : ". Dans l'assiette : " + low + ".") : ".") +
+        (sauce ? " La " + sauce + " apporte la touche de gourmandise." : ""),
+      i + "." + (rest ? " Le tout servi avec " + (art || low) + "." : "") + (sauce ? " Sa " + sauce + " lui donne tout son caractère." : ""),
+      "Au menu : " + lower(title) + (rest ? ", avec " + (art || low) : "") + ". " + i + ".",
+      title.trim() + (rest ? " et " + low : "") + " : " + lower(i) + ".",
+      i + ".",
+    ];
+    return [...new Set(v)];
   }
-  return { write };
+  function write(title, rest, version) {
+    const v = variants(title, rest || "");
+    return v[(version || 0) % v.length];
+  }
+  return { write, variants };
 })();

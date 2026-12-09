@@ -270,6 +270,7 @@
     '<div id="px-phrase-zone" hidden><label class="px-label" for="px-phrase">Phrase d\'annonce (facultatif)</label><input class="field" id="px-phrase" maxlength="34"></div>' +
     '<canvas id="px-story" width="1080" height="1920" role="img" aria-label="Visuel de story du plat choisi"></canvas>' +
     '<button type="button" class="btn-secondary px-btn" id="px-regen">Régénérer la story</button>' +
+    '<button type="button" class="btn-secondary px-btn" id="px-regen-desc">Autre description</button>' +
     '<button type="button" class="btn-secondary px-btn" id="px-download">Enregistrer l\'image</button>' +
     '<div id="px-img-msg" role="status" hidden></div></section>' +
     '<section class="px-chat"><h2>Demander une modification</h2>' +
@@ -285,7 +286,9 @@
     '<div id="px-dishes"></div></details></div>';
 
   /* ---------- Fiches ---------- */
-  const isAuto = (p) => p.description === window.PlatDescriptions.write(p.titre, p.accompagnement);
+  // Description automatique du plat, dans la version choisie avec « Autre description » (p.descV, 0 par défaut).
+  const autoDesc = (p, rest = p.accompagnement) => window.PlatDescriptions.write(p.titre, rest, p.descV || 0);
+  const isAuto = (p) => p.description === autoDesc(p);
   function field(i, key, label, hint, long) {
     const id = "px-f" + i + "-" + key;
     const input = el(long ? "textarea" : "input", { id, className: "field", value: state.plats[i][key] });
@@ -297,7 +300,7 @@
       p[key] = input.value;
       // La description automatique suit le nom et l'accompagnement ; un texte écrit à la main n'est jamais remplacé.
       if (auto) {
-        p.description = window.PlatDescriptions.write(p.titre, p.accompagnement);
+        p.description = autoDesc(p);
         $("px-f" + i + "-description").value = p.description;
       }
       state.active = i;
@@ -501,7 +504,7 @@
     return k > 0 ? [t.slice(0, k).trim(), t.slice(k + 1).trim()] : [t, p.accompagnement];
   }
   // La story n'écrit pas deux fois l'accompagnement.
-  const storyDesc = (p, shown) => (shown && shown === p.accompagnement && isAuto(p) ? window.PlatDescriptions.write(p.titre, "") : p.description);
+  const storyDesc = (p, shown) => (shown && shown === p.accompagnement && isAuto(p) ? autoDesc(p, "") : p.description);
   // Le fichier du logo est légèrement transparent : dessiné deux fois, il a la même couleur crème que le texte.
   const drawLogo = (g, x, y, w) => {
     if (logo.naturalWidth) for (let n = 0; n < 2; n++) g.drawImage(logo, x, y, w, (w * logo.naturalHeight) / logo.naturalWidth);
@@ -838,9 +841,9 @@
   const STARTS = "prix|tarif|sur place|a emporter|emporter|nom|titre|accompagnement|garniture|avec|sans|description|texte|horaire|heure|accroche|phrase|fond|carte|annonce|modele|autre|regenere|change|enleve|retire|supprime|remets|remplace|mets|pas de|demain|aujourd'hui|suggestion|plat du jour|annule|photo|" + DAY_RE;
   const CUT = new RegExp("[;\\n]+\\s*|,\\s*(?=(?:" + STARTS + ")\\b)|\\s+et\\s+(?=(?:" + STARTS + ")\\b)", "g");
   const HELP = "Je comprends par exemple : « prix 17 », « 15 à emporter », « nom : Blanquette de veau », « accompagnement riz pilaf », " +
-    "« description : … », « sans description », « horaire de 12h à 14h », « accroche : Ce midi chez nous », « fond vert », « carte crème », " +
+    "« description : votre texte », « autre description », « description plus courte », « sans description », « horaire de 12h à 14h », « accroche : Ce midi chez nous », « fond vert », « carte crème », " +
     "« annonce », « autre présentation », « pour demain », « sans photo », « suggestion 1 » (pour changer de plat) et « annule ».";
-  const IDEAS = ["Autre présentation", "Prix 17", "Fond vert", "Sans description", "Annule", "Aide"];
+  const IDEAS = ["Autre présentation", "Autre description", "Description : ", "Prix 17", "Fond vert", "Annule", "Aide"];
 
   function chatSay(who, text) {
     const log = $("px-chat-log");
@@ -851,9 +854,28 @@
     const p = state.plats[i];
     const auto = key !== "description" && isAuto(p);
     p[key] = value;
-    if (auto) p.description = window.PlatDescriptions.write(p.titre, p.accompagnement);
+    if (auto) p.description = autoDesc(p);
   }
   const dishName = (i) => (i ? "suggestion " + i : "plat du jour");
+  // Version suivante de la description automatique (bouton « Autre description » et « autre description » dans la discussion).
+  function nextDescription(i, who) {
+    const p = state.plats[i];
+    const list = window.PlatDescriptions.variants(p.titre, p.accompagnement);
+    const cur = isAuto(p) ? (p.descV || 0) % list.length : -1;
+    p.descV = (cur + 1) % list.length;
+    p.description = autoDesc(p);
+    return "Description " + (p.descV + 1) + " sur " + list.length + (who || "") + " : « " + p.description + " »";
+  }
+  function regenerateDescription() {
+    const i = Math.min(state.active, state.plats.length - 1);
+    if (i < 0) return;
+    state.chatUndo.push(snapshot());
+    if (state.chatUndo.length > 15) state.chatUndo.shift();
+    const text = nextDescription(i, " (" + dishName(i) + ")");
+    renderDishes();
+    refresh();
+    say("px-img-msg", text + " Cliquez encore pour une autre version ; « annule » dans la discussion revient à la précédente.");
+  }
   function snapshot() {
     return { plats: JSON.stringify(state.plats), model: state.model, variant: state.variant, phrase: $("px-phrase").value, date: state.date, active: state.active, photo: state.photo };
   }
@@ -914,13 +936,37 @@
       return "Description retirée" + who + ", sur la story et sur le site.";
     }
     if (/^(?:(?:remets?|reprends?)\s+(?:la\s+)?description|description automatique)/.test(n)) {
-      p.description = window.PlatDescriptions.write(p.titre, p.accompagnement);
+      p.descV = 0;
+      p.description = autoDesc(p);
       return "Description automatique remise" + who + ".";
     }
-    if ((m = /^(?:(?:change|mets|met|ecris|remplace)\s+)?(?:la\s+)?(?:description|texte)\s*(?::|=|par)?\s*(.+)$/d.exec(n))) {
-      const v = cap(val(m, 1));
-      p.description = /[.!?…]$/.test(v) ? v : v + ".";
-      return "Description changée" + who + ", sur la story et sur le site.";
+    // Le texte n'est recopié que s'il est clairement donné : « description : … », « remplace la description par … ».
+    // Une consigne (« modifie la description pour… », « plus courte ») n'est jamais recopiée telle quelle (corrigé le 09/12/2026).
+    const desc = /\b(?:description|descriptif|texte)\b/.test(n);
+    const ORDER = /^(?:mets?|ajoute|rajoute|enleve|retire|supprime|parle|fais|rends?|precise|dis|indique|explique|ecris|change|remplace|modifie|corrige|reformule|ameliore|raccourcis|allonge|il faut|elle doit|je (?:veux|voudrais|souhaite)|peux-tu|pourrais-tu|tu peux|plus\s|moins\s|trop\s|pas\s|sans\s|avec plus|en\s+parlant|qui parle|pour qu|un peu|quelque chose)/;
+    if (desc && (m = /^(?:(?:change|modifie|mets|met|ecris|remplace)\s+)?(?:la\s+|le\s+)?(?:description|descriptif|texte)(?:\s+(?:du plat|de la suggestion))?\s*(?::|=|par\b|->)\s*([\s\S]+)$/d.exec(n)) ||
+        desc && (m = /(?:description|descriptif|texte)(?:\s+(?:du plat|de la suggestion))?\s*(?::|=|par\b)?\s*[«"“]\s*([^»"”]+)/d.exec(n))) {
+      const quoted = /[«"“]/.test(orig.slice(Math.max(0, m.indices[1][0] - 2), m.indices[1][0] + 1));
+      if (quoted || !ORDER.test(flat(val(m, 1)))) {
+        const v = cap(val(m, 1));
+        p.description = /[.!?…]$/.test(v) ? v : v + ".";
+        return "Description changée" + who + ", sur la story et sur le site.";
+      }
+    }
+    if (desc && /(?:plus\s+court|moins\s+long|raccourci|trop\s+long|courte|resume)/.test(n)) {
+      const first = (p.description.match(/^.*?[.!?…](?=\s|$)/) || [p.description])[0].trim();
+      if (!first || first === p.description.trim()) return "Il n'y a pas plus court : la description tient déjà en une phrase" + who + ".";
+      p.description = first;
+      return "Description raccourcie" + who + " : « " + first + " »";
+    }
+    if (/^(?:(?:une\s+)?autre|nouvelle|regenere|refais|reformule|change|modifie|ameliore)\s+(?:(?:la|une|de)\s+)?(?:description|descriptif|texte)(?:\s+(?:du plat|de la suggestion))?$/.test(n) ||
+        /^(?:description|descriptif|texte)\s+(?:differente|suivante|autrement)$|^(?:reformule|autre version de (?:la )?description)$/.test(n)) {
+      return nextDescription(t, who);
+    }
+    if (desc) {
+      return "Je ne sais pas réécrire une description à partir d'une consigne (cet outil fonctionne sans IA). " +
+        "Écrivez « autre description » ou cliquez sur « Autre description » pour voir d'autres versions, " +
+        "ou donnez le texte exact : « description : votre texte ».";
     }
     if (/^(?:sans horaire|pas d'horaire|(?:enleve|retire|supprime)\s+l'horaire)/.test(n)) {
       state.plats[0].horaire = "";
@@ -992,7 +1038,7 @@
 
   function sendChat(e) {
     e.preventDefault();
-    const input = $("px-chat-in"), text = input.value.trim().slice(0, 400);
+    const input = $("px-chat-in"), text = input.value.trim().slice(0, 1200);
     if (!text) return;
     input.value = "";
     chatSay("me", text);
@@ -1000,9 +1046,15 @@
     const before = snapshot();
     const n = flat(text);
     // Plusieurs consignes dans le même message : coupées aux points-virgules, retours à la ligne, ou virgules suivies d'une consigne.
+    // Un texte donné après « description : » est gardé en entier (virgules, « avec », retours à la ligne compris).
+    const textAt = n.search(/\b(?:description|descriptif|texte)\b[^:=«"“]{0,25}(?::|=|\bpar\s|[«"“])/);
     const parts = [];
     let from = 0;
-    for (const m of n.matchAll(CUT)) { parts.push([from, m.index]); from = m.index + m[0].length; }
+    for (const m of n.matchAll(CUT)) {
+      if (textAt >= 0 && m.index > textAt) break;
+      parts.push([from, m.index]);
+      from = m.index + m[0].length;
+    }
     parts.push([from, n.length]);
     const ctx = { target: Math.min(state.active, state.plats.length - 1), changed: false, noSnap: false };
     const answers = [];
@@ -1018,6 +1070,7 @@
     if (lost.length) answers.push("Je n'ai pas compris « " + lost.join(" ; ") + " ». Écrivez « aide » pour voir des exemples.");
     if (ctx.changed) {
       if (!ctx.noSnap) { state.chatUndo.push(before); if (state.chatUndo.length > 15) state.chatUndo.shift(); }
+      say("px-img-msg", "");
       renderDishes();
       refresh();
     }
@@ -1082,6 +1135,8 @@
         if (!priceText(p)) Object.assign(p, { surPlace: was.surPlace, emporter: was.emporter });
         if (!p.horaire) p.horaire = was.horaire;
         if (!isAuto(was) && (!p.accompagnement || p.accompagnement === was.accompagnement)) p.description = was.description;
+        // Version de description choisie avec « Autre description » : elle reste.
+        else if (was.descV && isAuto(was) && isAuto(p)) { p.descV = was.descV; p.description = autoDesc(p); }
       }
       return p;
     });
@@ -1281,6 +1336,7 @@
       $("px-share").addEventListener("click", share);
       $("px-download").addEventListener("click", download);
       $("px-regen").addEventListener("click", regenerate);
+      $("px-regen-desc").addEventListener("click", regenerateDescription);
       $("px-chat-form").addEventListener("submit", sendChat);
       $("px-chat-ideas").replaceChildren(...IDEAS.map((t) => {
         const b = el("button", { type: "button", textContent: t });
