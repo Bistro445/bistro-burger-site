@@ -1,7 +1,7 @@
 "use strict";
 /* Rubrique « Plat du jour express » (refaite le 09/12/2026) : un formulaire fixe dans l'ordre Plat du jour, Suggestions
    (chaque plat : intitulé, description, prix sur place, prix à emporter), une story qui montre tout ce qui est rempli,
-   et « Publier ». « Générer les descriptions » donne 3 propositions écrites sans IA (platdujour-descriptions.js,
+   et « Publier ». « Générer les descriptions » donne jusqu'à 3 propositions sans étiquette, écrites sans IA (platdujour-descriptions.js,
    gratuit, aucune clé). Un lien /admin/#express=<données> ouvre la rubrique déjà remplie ; rien n'est jamais
    publié sans un clic sur « Publier ». */
 (() => {
@@ -197,7 +197,7 @@
     '<div class="px-tabs px-chat-ideas" id="px-chat-ideas" aria-label="Exemples"></div></section>' +
     '<section><h2>Sur le site</h2><div id="px-preview"></div></section></aside></div>';
 
-  /* ---------- Descriptions : 3 propositions écrites SANS IA (platdujour-descriptions.js, gratuit, aucune clé) ---------- */
+  /* ---------- Descriptions : jusqu'à 3 propositions écrites SANS IA (platdujour-descriptions.js, gratuit, aucune clé) ---------- */
   const gens = new WeakMap();
   function generate(p) {
     const prev = gens.get(p);
@@ -213,8 +213,8 @@
     }
     // Chaque relance passe à d'autres tournures ; un nouvel intitulé repart de la première.
     const version = prev && prev.titre === p.titre.trim() ? prev.version + 1 : 0;
-    const d = window.PlatDescriptions.propose(p.titre, version);
-    const list = [["Simple", d.simple], ["Soutenue", d.soutenue], ["Détaillée", d.detaillee]].filter((x) => x[1]);
+    // Propositions sans étiquette (plus de « Simple / Soutenue / Détaillée » : demande du 09/12/2026).
+    const list = window.PlatDescriptions.propose(p.titre, version);
     gens.set(p, { list, version, titre: p.titre.trim() });
     updateGen(p);
   }
@@ -224,8 +224,8 @@
     if (g.error) zone.append(el("p", { className: "login-error", textContent: g.error }));
     if (g.list) {
       zone.append(el("p", { className: "dashboard-note", textContent: "Cliquez sur celle qui vous plaît. Vous pourrez encore la modifier." }));
-      g.list.forEach(([kind, text]) => {
-        const b = el("button", { type: "button", className: "px-gen-card" }, el("strong", { textContent: kind }), el("span", { textContent: text }));
+      g.list.forEach((text) => {
+        const b = el("button", { type: "button", className: "px-gen-card" }, el("span", { textContent: text }));
         b.setAttribute("aria-pressed", String(p.description.trim() === text));
         b.addEventListener("click", () => {
           p.description = text;
@@ -915,7 +915,7 @@
     if (desc && /(?:autre|nouvelle|regenere|genere|refais|reformule|propose|ameliore|change|modifie|differente|suivante)/.test(n)) {
       if (!p.titre.trim()) return "Écrivez d'abord l'intitulé" + who + ".";
       ctx.after = () => generate(state.plats[ctx.target]);
-      return "Voici 3 descriptions" + who + " : elles s'affichent sous la case Description, cliquez sur celle qui vous plaît.";
+      return "Voici des descriptions" + who + " : elles s'affichent sous la case Description, cliquez sur celle qui vous plaît.";
     }
     if (desc) {
       return "Pour changer la description, cliquez sur « Générer les descriptions » (ou écrivez « génère les descriptions »), " +
@@ -1012,7 +1012,7 @@
       if (!o) continue;
       const r = runCommand(o, nn, ctx);
       if (r === null) lost.push(o);
-      else { answers.push(r); if (!/^(?:Je comprends|Il n'y a|Ce prix|Pour |Je ne sais|Voici 3 descriptions|Écrivez|La story|Le plat du jour est vide)/.test(r)) ctx.changed = true; }
+      else { answers.push(r); if (!/^(?:Je comprends|Il n'y a|Ce prix|Pour |Je ne sais|Voici des descriptions|Écrivez|La story|Le plat du jour est vide)/.test(r)) ctx.changed = true; }
     }
     if (lost.length) answers.push("Je n'ai pas compris « " + lost.join(" ; ") + " ». Écrivez « aide » pour voir des exemples.");
     if (ctx.changed) {

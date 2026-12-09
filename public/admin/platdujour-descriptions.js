@@ -1,6 +1,6 @@
 "use strict";
-/* « Générer les descriptions » du Plat du jour express (09/12/2026) : 3 propositions, Simple / Soutenue / Détaillée,
-   écrites SANS IA (gratuit, aucune clé) à partir de l'intitulé. Chaque clic sur « Relancer » donne d'autres tournures.
+/* « Générer les descriptions » du Plat du jour express (09/12/2026) : jusqu'à 3 propositions sans étiquette, de la plus
+   courte à la plus complète, qui décrivent UNIQUEMENT le plat et son contenu (aucune phrase d'introduction), écrites SANS IA (gratuit, aucune clé) à partir de l'intitulé. Chaque clic sur « Relancer » donne d'autres tournures.
    Demande du restaurant (09/12/2026) : AUCUNE formule passe-partout (« un plat généreux », « savoureux », « gourmand »,
    « plein de saveurs », « à partager en famille », « laissez-vous tenter », « à savourer »…). On n'écrit que l'intitulé, sa sauce, ses accompagnements, et ce
    qu'est le plat ou un produit PAR DÉFINITION. Plat inconnu : pas de phrase en plus.
@@ -47,7 +47,7 @@ window.PlatDescriptions = (() => {
     ["creme brulee", "Une crème recouverte d'une fine couche de sucre caramélisé"],
     ["riz au lait", "Du riz cuit doucement dans du lait, servi en dessert"],
   ];
-  // Ce qu'est un produit de l'intitulé, par définition (phrase « Bon à savoir » de la version Détaillée).
+  // Ce qu'est un produit de l'intitulé, par définition (phrase ajoutée à la proposition la plus complète).
   const DEFS = [
     ["polenta", "la polenta est préparée à base de semoule de maïs"],
     ["soubressade|sobrasada", "la soubressade est une charcuterie au paprika"],
@@ -103,42 +103,43 @@ window.PlatDescriptions = (() => {
   }
   const plural = (main) => /^(?:\S+[sx])(?:\s|$)/i.test(main.trim()) && !/^(?:\S*(?:ss|us|is|os|as|ux))(?:\s|$)/i.test(main.trim());
 
-  // version : 0, 1, 2… chaque relance change de tournure. Renvoie { simple, soutenue, detaillee }.
+  // version : 0, 1, 2… chaque relance change de tournure. Renvoie jusqu'à 3 descriptions différentes (tableau),
+  // de la plus courte à la plus complète. Demande du 09/12/2026 : la description décrit le plat et son contenu, rien
+  // d'autre (pas de « Au menu du jour : », « nous vous proposons », « Bon à savoir : »…) et pas d'étiquette au-dessus.
   function propose(title, version) {
     const v = version || 0;
     const { main, sauce, sides } = split(title);
-    if (!main) return { simple: "", soutenue: "", detaillee: "" };
-    const many = plural(main), m = lower(main), notre = many ? "nos " : "notre ";
-    const def = definition(main), defS = def ? " " + def + "." : "";
+    if (!main) return [];
+    const many = plural(main), m = cap(lower(main));
+    const def = definition(main);
     const masc = sauce && /^(?:jus|beurre|coulis)/i.test(sauce);
     // « Aiguillettes de poulet et LEUR crème », « Paupiette et SA sauce », « Pavé et SON beurre blanc ».
     const withSauce = sauce ? " et " + (many ? "leur " : masc ? "son " : "sa ") + sauce : "";
-    const nappe = sauce ? (masc ? "d'un " : "d'une ") + sauce : "";
-    const s1 = sidesText(sides, false), sDef = sidesText(sides, true);
-    const avec = s1 ? ", avec " + s1 : "";
+    const uneSauce = sauce ? (masc ? "un " : "une ") + sauce : "";
+    const s1 = sidesText(sides, false);
+    const all = [uneSauce, s1].filter(Boolean).join(" et ");
     const t = plain(title);
-    const why = DEFS.filter(([w]) => has(t, w)).map(([, d]) => d);
-    const bon = why.length ? " Bon à savoir : " + why.join(", et ") + "." : "";
-
-    // Intitulé seul et plat inconnu : on n'ajoute rien qui ne soit pas écrit.
-    const simple = sauce || s1 || !def ? [
-      cap(m) + withSauce + avec,
-      "Aujourd'hui : " + m + withSauce + avec,
-      "À l'ardoise du jour : " + m + withSauce + avec,
-    ] : [def, "Aujourd'hui : " + m + ", " + lower(def), "À l'ardoise du jour : " + m + ", " + lower(def)];
-    const soutenue = [
-      "Au menu du jour : " + notre + m + withSauce + avec + "." + defS,
-      "Aujourd'hui, nous vous proposons " + notre + m + withSauce + avec + "." + defS,
-      "À l'ardoise aujourd'hui : " + notre + m + withSauce + avec + "." + defS,
+    // Ce qu'est un produit (« La polenta est préparée à base de semoule de maïs. »), sauf si l'intitulé le dit déjà.
+    const products = DEFS.filter(([w, d]) => has(t, w) && !t.includes(plain(d.split(/base de |est une |est un |est le |melange d'|mélange d'/).pop())))
+      .map(([, d]) => " " + cap(d) + ".").join("");
+    const head = def || m;
+    const compo = [
+      (sauce ? " Le tout nappé d'" + uneSauce + "." : "") + (s1 ? " En accompagnement : " + s1 + "." : ""),
+      all ? " Le tout servi avec " + all + "." : "",
+      "",
     ];
-    const compo = (sauce ? " Le tout nappé " + nappe + "." : "") + (s1 ? " En accompagnement : " + s1 + "." : "");
-    const detaillee = [
-      (def ? def + "." : cap(m) + ".") + compo + bon,
-      "Dans l'assiette : " + m + withSauce + (s1 ? ", et en accompagnement " + s1 : "") + "." + defS + bon,
-      cap(m) + withSauce + "." + (s1 ? " Le tout servi avec " + s1 + "." : "") + defS + bon,
-    ];
-    const at = (list) => dot(list[v % list.length]);
-    return { simple: at(simple), soutenue: at(soutenue), detaillee: at(detaillee) };
+    const short = sauce || s1 ? [m + withSauce + (s1 ? ", avec " + s1 : ""), m + (all ? ", avec " + all : ""), m + withSauce + (s1 ? ". En accompagnement : " + s1 : "")] : [head, head, head];
+    const mid = [0, 1, 2].map((k) => (k === 2 && all ? head + ", avec " + all : head + "." + compo[k]));
+    const candidates = [];
+    for (let k = 0; k < 3; k++) {
+      const i = (v + k) % 3;
+      candidates.push(short[i], mid[i], mid[i] + products);
+    }
+    const out = [];
+    // Espace insécable avant « : » (jamais en début de ligne, ni dans l'admin ni sur le site).
+    candidates.map((x) => dot(x).replace(/ :/g, " :")).forEach((x) => { if (x.length > 1 && !out.includes(x) && out.length < 3) out.push(x); });
+    // Du plus court au plus complet.
+    return out.sort((a, b) => a.length - b.length);
   }
   // Pour les visuels : le plat seul en titre (« Paupiette de porc »), le reste de l'intitulé (« sauce à la soubressade et
   // polenta crémeuse ») passe dans le paragraphe. rest = "" si l'intitulé ne se découpe pas.
