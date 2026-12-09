@@ -184,7 +184,7 @@
     '<div class="px-tabs" id="px-models" role="group" aria-label="Modèle de story"></div>' +
     '<div class="px-tabs" id="px-tabs" role="group" aria-label="Image affichée" hidden></div>' +
     '<div id="px-phrase-zone" hidden><label class="px-label" for="px-phrase">Phrase d\'annonce (facultatif)</label><input class="field" id="px-phrase" maxlength="34"></div>' +
-    '<canvas id="px-story" width="1080" height="1920" role="img" aria-label="Visuel de story du plat du jour et des suggestions"></canvas>' +
+    '<canvas id="px-story" width="1080" height="1920" role="img" aria-label="Visuel de story du plat sélectionné"></canvas>' +
     '<button type="button" class="btn-secondary px-btn" id="px-regen">Régénérer la story</button>' +
     '<button type="button" class="btn-secondary px-btn" id="px-download">Enregistrer les images</button>' +
     '<label class="px-label" for="px-photo">Photo du plat (modèle Fond vert, facultatif)</label>' +
@@ -299,10 +299,10 @@
       box.append(move, el("p", { className: "dashboard-note px-move-note", textContent: "Le plat passe dans les suggestions et la case se vide pour le nouveau plat du jour." }));
     }
     // La discussion modifie le plat sur lequel on travaille.
-    // La story montre l'image du plat qu'on remplit (plat du jour ou suggestions).
+    // La story montre l'image du plat qu'on remplit.
     box.addEventListener("focusin", () => {
       state.active = state.plats.indexOf(p);
-      const page = state.active > 0 && state.plats[0].titre.trim() ? 1 : 0;
+      const page = pageOf(p);
       if (page !== state.page) { state.page = page; renderTabs(); draw(); }
     });
     return box;
@@ -392,11 +392,11 @@
       renderTabs();
       draw();
     })));
-    // Une image pour le plat du jour, une autre pour les suggestions (demande du 09/12/2026).
+    // Une image par plat : plat du jour, suggestion 1, suggestion 2… (demande du 09/12/2026).
     const list = sections();
     state.page = Math.max(0, Math.min(state.page || 0, list.length - 1));
     $("px-tabs").hidden = list.length < 2;
-    $("px-tabs").replaceChildren(...list.map((sec, k) => tab(sec.big ? "Image du plat du jour" : "Image des suggestions", k === state.page, () => {
+    $("px-tabs").replaceChildren(...list.map((sec, k) => tab("Image : " + sec.label, k === state.page, () => {
       state.page = k;
       renderTabs();
       draw();
@@ -474,15 +474,19 @@
     g.lineWidth = 3;
     for (const [x, y, r] of circles) { g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke(); }
   }
-  // Rubriques de la story, dans l'ordre du formulaire. Une rubrique vide n'est pas dessinée du tout (titre compris).
+  // Une image par plat, dans l'ordre du formulaire : le plat du jour, puis chaque suggestion à part
+  // (demande du 09/12/2026 : jamais le plat du jour et une suggestion, ni deux suggestions, sur la même image).
+  // Un plat sans intitulé n'a pas d'image.
   function sections() {
     const out = [];
     const plat = state.plats[0];
-    if (plat && plat.titre.trim()) out.push({ kicker: platKicker(), dishes: [plat], big: true });
+    if (plat && plat.titre.trim()) out.push({ kicker: platKicker(), dishes: [plat], big: true, label: "Plat du jour" });
     const sugs = state.plats.slice(1).filter((p) => p.titre.trim());
-    if (sugs.length) out.push({ kicker: sugKicker(sugs.length), dishes: sugs, big: false });
+    sugs.forEach((p, j) => out.push({ kicker: sugKicker(1), dishes: [p], big: false,
+      label: sugs.length > 1 ? "Suggestion " + (j + 1) : "Suggestion" }));
     return out;
   }
+  const pageOf = (p) => Math.max(0, sections().findIndex((sec) => sec.dishes.includes(p)));
   // Prix sur place et prix à emporter : chacun n'apparaît que s'il est rempli.
   const priceParts = (p) => [cleanPrice(p.surPlace) && "Sur place " + cleanPrice(p.surPlace) + " €", cleanPrice(p.emporter) && "À emporter " + cleanPrice(p.emporter) + " €"].filter(Boolean);
   // Dessine les rubriques à partir de « top » (échelle s) et renvoie la hauteur. Sans « paint », mesure seulement.
@@ -509,7 +513,8 @@
         put(sec.kicker);
         if ("letterSpacing" in g) g.letterSpacing = "0px";
         sec.dishes.forEach((p, j) => {
-          const T = sec.big ? 84 : 66, D = sec.big ? 36 : 32, P = sec.big ? 42 : 36;
+          // Un seul plat par image : même grande taille pour le plat du jour et pour chaque suggestion.
+          const T = 84, D = 36, P = 42;
           lines(p.titre.trim(), `800 ${T * s}px Rubik`, o.fg, T, j ? T * 1.6 : T * 1.3, T * 1.06);
           if (p.description.trim()) lines(p.description.trim(), `400 ${D * s}px Geologica`, o.soft, D, D * 1.75, D * 1.4);
           const pr = priceParts(p);
@@ -730,7 +735,7 @@
       return false;
     }
   }
-  const fileName = (k) => "Story " + (sections()[k] && !sections()[k].big ? "suggestions" : "plat du jour") + " " + today() + ".png";
+  const fileName = (k) => "Story " + (sections()[k] ? sections()[k].label.toLowerCase() : "plat du jour") + " " + today() + ".png";
   async function storyFile() {
     const b = blob || (await new Promise((r) => $("px-story").toBlob(r, "image/png")));
     return new File([b], fileName(state.page || 0), { type: "image/png" });
@@ -1045,7 +1050,7 @@
         await sendStory(done);
         return;
       }
-      say("px-pub-msg", done + (sections().length > 1 ? " Les 2 images de story sont prêtes." : " La story est prête."), "ok");
+      say("px-pub-msg", done + (sections().length > 1 ? " Les " + sections().length + " images de story sont prêtes (une par plat)." : " La story est prête."), "ok");
       // Sur téléphone, le menu de partage s'ouvre tout seul ; si le téléphone le refuse, le bouton reste là.
       if (stories) navigator.share({ files: stories }).catch(() => {});
     } catch (err) {

@@ -142,8 +142,9 @@ fichier public `data.generated.js`. Mise en service : exécuter **une seule fois
   « à partager en famille »… retirées à la demande du restaurant le 09/12/2026). Pour enrichir : ajouter des lignes dans DISHES
   (ce qu'est le plat par définition) et DEFS (ce qu'est un produit, pour « Bon à savoir »). Plat inconnu : aucune phrase ajoutée.
   Règle du site : rien d'inventé (ni origine, ni « fait maison », ni allergène, ni ingrédient non écrit).
-- Story : **une image pour le plat du jour, une autre pour toutes les suggestions** (demande du 09/12/2026 ; onglets « Image du plat du
-  jour / des suggestions »). Une rubrique vide n'a pas d'image ; dans une image, un prix vide (sur place ou à emporter), une description
+- Story : **une image par plat** : le plat du jour, puis chaque suggestion à part (demande répétée du restaurant le 09/12/2026 :
+  jamais deux plats sur le même visuel ; onglets « Image : Plat du jour / Suggestion 1 / Suggestion 2… »). Un plat sans intitulé
+  n'a pas d'image ; dans une image, un prix vide (sur place ou à emporter), une description
   ou un horaire vides ne sont pas dessinés et le texte se resserre / s'agrandit (`menu()` + `fit()`). 3 modèles (Carte crème, Fond vert
   avec photo facultative, Annonce). « Enregistrer les images » les télécharge toutes ; Instagram reçoit une story par image.
 - « Régénérer la story » : 4 présentations par modèle (décor + intitulés de rubrique : `pick()` / `state.variant`), jamais le texte des plats.
