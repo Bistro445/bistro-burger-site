@@ -137,7 +137,8 @@ fichier public `data.generated.js`. Mise en service : exécuter **une seule fois
   du jour et la case se vide. Pas de chemin inverse (demande du restaurant) : la pile « annule » de la discussion est vidée à ce moment.
 - « Générer les descriptions » (par plat) : 3 propositions Simple / Soutenue / Détaillée écrites **sans IA** dans le navigateur
   (`public/admin/platdujour-descriptions.js`, `PlatDescriptions.propose(intitulé, version)`), à partir de l'intitulé découpé en plat,
-  sauce et accompagnements ; « Relancer » change de tournure. Un clic en choisit une, elle reste modifiable. Ton chaleureux et familial.
+  sauce et accompagnements ; « Relancer » change de tournure. Un clic en choisit une, elle reste modifiable. Ton simple et factuel
+  (ni « Laissez-vous tenter par », ni « à savourer avec » : retirés le 09/12/2026).
   **Choix du restaurant le 09/12/2026 : gratuit, pas de clé payante** (une version par Claude via le serveur a été en ligne quelques
   heures puis retirée). **Aucune formule passe-partout** (« plat généreux », « savoureux », « gourmand », « plein de saveurs »,
   « à partager en famille »… retirées à la demande du restaurant le 09/12/2026). Pour enrichir : ajouter des lignes dans DISHES
