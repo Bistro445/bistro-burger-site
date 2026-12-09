@@ -1,12 +1,11 @@
 "use strict";
 /* Rubrique « Plat du jour express » (refaite le 09/12/2026) : un formulaire fixe dans l'ordre Plat du jour, Suggestions
    (chaque plat : intitulé, description, prix sur place, prix à emporter), une story qui montre tout ce qui est rempli,
-   et « Publier ». « Générer les descriptions » demande 3 propositions à Claude par le serveur (api/admin/descriptions.js,
-   clé dans Hostinger, jamais ici). Un lien /admin/#express=<données> ouvre la rubrique déjà remplie ; rien n'est jamais
+   et « Publier ». « Générer les descriptions » donne 3 propositions écrites sans IA (platdujour-descriptions.js,
+   gratuit, aucune clé). Un lien /admin/#express=<données> ouvre la rubrique déjà remplie ; rien n'est jamais
    publié sans un clic sur « Publier ». */
 (() => {
   const API_URL = "/api/admin/content";
-  const DESC_URL = "/api/admin/descriptions";
   const PUBLIC_URL = "/api/plat-du-jour";
   const DRAFT_KEY = "platdujour-express-v2";
   const UNDO_KEY = "platdujour-express-annuler";
@@ -198,41 +197,32 @@
     '<div class="px-tabs px-chat-ideas" id="px-chat-ideas" aria-label="Exemples"></div></section>' +
     '<section><h2>Sur le site</h2><div id="px-preview"></div></section></aside></div>';
 
-  /* ---------- Descriptions écrites par Claude (3 propositions) ---------- */
+  /* ---------- Descriptions : 3 propositions écrites SANS IA (platdujour-descriptions.js, gratuit, aucune clé) ---------- */
   const gens = new WeakMap();
-  async function generate(p) {
+  function generate(p) {
     const prev = gens.get(p);
     if (!p.titre.trim()) {
       gens.set(p, { error: "Écrivez d'abord l'intitulé du plat." });
       updateGen(p);
       return;
     }
-    gens.set(p, { loading: true, list: prev && prev.list });
-    updateGen(p);
-    try {
-      const headers = Object.assign({ "Content-Type": "application/json" }, await window.adminAuth.authHeader());
-      const res = await fetch(DESC_URL, { method: "POST", headers, body: JSON.stringify({ titre: p.titre.trim() }), cache: "no-store" });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        throw new Error(json.error || (res.status === 404
-          ? "La génération des descriptions n'est pas encore installée sur le serveur."
-          : "La génération n'a pas fonctionné. Réessayez dans un instant."));
-      }
-      const list = [["Simple", json.simple], ["Soutenue", json.soutenue], ["Détaillée", json.detaillee]].filter((x) => x[1]);
-      if (!list.length) throw new Error("Claude n'a rien proposé. Réessayez.");
-      gens.set(p, { list });
-    } catch (err) {
-      const offline = err instanceof TypeError ? "Pas de connexion. Vérifiez internet et réessayez." : err.message;
-      gens.set(p, { error: offline + " Vous pouvez aussi écrire la description à la main.", list: prev && prev.list });
+    if (!window.PlatDescriptions) {
+      gens.set(p, { error: "Les descriptions automatiques n'ont pas pu se charger. Rechargez la page, ou écrivez la description à la main." });
+      updateGen(p);
+      return;
     }
+    // Chaque relance passe à d'autres tournures ; un nouvel intitulé repart de la première.
+    const version = prev && prev.titre === p.titre.trim() ? prev.version + 1 : 0;
+    const d = window.PlatDescriptions.propose(p.titre, version);
+    const list = [["Simple", d.simple], ["Soutenue", d.soutenue], ["Détaillée", d.detaillee]].filter((x) => x[1]);
+    gens.set(p, { list, version, titre: p.titre.trim() });
     updateGen(p);
   }
   function genZone(p, i) {
     const g = gens.get(p) || {};
     const zone = el("div", { className: "px-gen", id: "px-gen" + i });
-    if (g.loading) zone.append(el("p", { className: "dashboard-note", textContent: "Claude écrit 3 descriptions…" }));
     if (g.error) zone.append(el("p", { className: "login-error", textContent: g.error }));
-    if (g.list && !g.loading) {
+    if (g.list) {
       zone.append(el("p", { className: "dashboard-note", textContent: "Cliquez sur celle qui vous plaît. Vous pourrez encore la modifier." }));
       g.list.forEach(([kind, text]) => {
         const b = el("button", { type: "button", className: "px-gen-card" }, el("strong", { textContent: kind }), el("span", { textContent: text }));
@@ -257,7 +247,6 @@
     const btn = $("px-gen-btn" + i);
     if (btn) {
       const g = gens.get(p) || {};
-      btn.disabled = !!g.loading;
       btn.textContent = g.list ? "Relancer la génération" : "Générer les descriptions";
     }
   }
@@ -806,6 +795,13 @@
       const rest = orig.slice(m[0].length), restN = n.slice(m[0].length);
       return rest.trim() ? runCommand(rest, restN, ctx) : "D'accord, je modifie maintenant le " + dishName(i) + ".";
     }
+    // Le plat nommé en fin de phrase : « génère les descriptions de la suggestion 1 », « prix 12 pour le plat du jour ».
+    if ((m = /\s+(?:de |du |pour |a |dans )?(?:la\s+|le\s+)?(?:suggestion\s*(\d)|(plat du jour))\s*[.!]*$/.exec(n)) && m.index > 0) {
+      const i = m[2] ? 0 : Number(m[1]);
+      if (!state.plats[i]) return "Il n'y a pas de " + dishName(i) + ".";
+      ctx.target = state.active = i;
+      return runCommand(orig.slice(0, m.index), n.slice(0, m.index), ctx);
+    }
     if (/^(?:aide|\?|exemples?|que (?:sais|peux)-tu faire)/.test(n)) return HELP;
     if (/^(?:annule|annuler|defais|reviens|retour)/.test(n)) {
       const s = state.chatUndo.pop();
@@ -857,11 +853,11 @@
       p.description = first;
       return "Description raccourcie" + who + " : « " + first + " »";
     }
-    // Nouvelles propositions : c'est Claude qui les écrit (bouton « Générer les descriptions »).
+    // Nouvelles propositions : même chose que le bouton « Générer les descriptions ».
     if (desc && /(?:autre|nouvelle|regenere|genere|refais|reformule|propose|ameliore|change|modifie|differente|suivante)/.test(n)) {
       if (!p.titre.trim()) return "Écrivez d'abord l'intitulé" + who + ".";
       ctx.after = () => generate(state.plats[ctx.target]);
-      return "Je demande 3 descriptions à Claude" + who + " : elles s'affichent sous la case Description, cliquez sur celle qui vous plaît.";
+      return "Voici 3 descriptions" + who + " : elles s'affichent sous la case Description, cliquez sur celle qui vous plaît.";
     }
     if (desc) {
       return "Pour changer la description, cliquez sur « Générer les descriptions » (ou écrivez « génère les descriptions »), " +
@@ -958,7 +954,7 @@
       if (!o) continue;
       const r = runCommand(o, nn, ctx);
       if (r === null) lost.push(o);
-      else { answers.push(r); if (!/^(?:Je comprends|Il n'y a|Ce prix|Pour |Je ne sais|Je demande|Écrivez|La story|Le plat du jour est vide)/.test(r)) ctx.changed = true; }
+      else { answers.push(r); if (!/^(?:Je comprends|Il n'y a|Ce prix|Pour |Je ne sais|Voici 3 descriptions|Écrivez|La story|Le plat du jour est vide)/.test(r)) ctx.changed = true; }
     }
     if (lost.length) answers.push("Je n'ai pas compris « " + lost.join(" ; ") + " ». Écrivez « aide » pour voir des exemples.");
     if (ctx.changed) {

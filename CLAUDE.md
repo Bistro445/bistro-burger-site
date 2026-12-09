@@ -134,18 +134,19 @@ fichier public `data.generated.js`. Mise en service : exécuter **une seule fois
   ajoutée ou décalée (champ en plus dans `suggestions[]`, ignoré par le site public).
 - « Décaler en suggestion » (bouton du plat du jour, ou « décale » dans la discussion) : le plat passe en tête des suggestions avec la date
   du jour et la case se vide. Pas de chemin inverse (demande du restaurant) : la pile « annule » de la discussion est vidée à ce moment.
-- « Générer les descriptions » (par plat) : `POST /api/admin/descriptions {titre}` (api/admin/descriptions.js, session admin) → Claude
-  (`claude-opus-5-5`, effort low, réponse JSON imposée) renvoie 3 propositions Simple / Soutenue / Détaillée ; un clic en choisit une,
-  elle reste modifiable ; on peut relancer. Ton chaleureux et familial ; consigne : rien d'inventé (règle du site). Appel HTTP direct
-  (pas de module npm : package-lock.json ne peut pas être mis à jour sur ce PC). Clé : variable Hostinger **`ANTHROPIC_API_KEY`** ;
-  clé absente / refusée / sans crédit → message clair dans l'admin. 40 demandes par compte et par heure au plus.
+- « Générer les descriptions » (par plat) : 3 propositions Simple / Soutenue / Détaillée écrites **sans IA** dans le navigateur
+  (`public/admin/platdujour-descriptions.js`, `PlatDescriptions.propose(intitulé, version)`), à partir de l'intitulé découpé en plat,
+  sauce et accompagnements ; « Relancer » change de tournure. Un clic en choisit une, elle reste modifiable. Ton chaleureux et familial.
+  **Choix du restaurant le 09/12/2026 : gratuit, pas de clé payante** (une version par Claude via le serveur a été en ligne quelques
+  heures puis retirée). Pour enrichir : ajouter des lignes dans RECIPES / MAIN (phrase par plat) et DEFS (ce qu'est un produit par
+  définition, pour « Bon à savoir »). Règle du site : rien d'inventé (ni origine, ni « fait maison », ni ingrédient non écrit).
 - Story : **une image pour le plat du jour, une autre pour toutes les suggestions** (demande du 09/12/2026 ; onglets « Image du plat du
   jour / des suggestions »). Une rubrique vide n'a pas d'image ; dans une image, un prix vide (sur place ou à emporter), une description
   ou un horaire vides ne sont pas dessinés et le texte se resserre / s'agrandit (`menu()` + `fit()`). 3 modèles (Carte crème, Fond vert
   avec photo facultative, Annonce). « Enregistrer les images » les télécharge toutes ; Instagram reçoit une story par image.
 - « Régénérer la story » : 4 présentations par modèle (décor + intitulés de rubrique : `pick()` / `state.variant`), jamais le texte des plats.
   « Demander une modification » : petite discussion SANS IA (`runCommand` : prix, nom, description donnée clairement (« description : … »),
-  « génère les descriptions » (appelle Claude), horaire, accroche, modèle, photo, « décale », « suggestion 1 », « annule », « aide »).
+  « génère les descriptions », horaire, accroche, modèle, photo, « décale », « suggestion 1 », « annule », « aide »).
   Une consigne n'est jamais recopiée comme description. Rien n'est publié avant « Publier ».
 - Brouillon (navigateur, clé `platdujour-express-v2`) : gardé seulement si la saisie diffère de ce qui est en ligne, repris seulement le même
   jour et si le plat en ligne n'a pas changé depuis.
@@ -176,8 +177,6 @@ ligne** : tout `push` sur la branche déployée part en production après un red
   "nouvelle réservation/commande" au restaurant. Modèles (couleurs, texte) dans `api/_lib/emailTemplates.js`, envoi dans
   `api/_lib/mailer.js`. Sans ces variables : pas d'e-mail client (l'admin le signale) et les alertes repassent par
   formsubmit.co (ancien système, simple). Plan Resend gratuit : 3 000 e-mails par mois.
-  `ANTHROPIC_API_KEY` (facultative, 09/12/2026) : clé Claude pour « Générer les descriptions » du plat du jour express ; sans elle,
-  l'admin affiche « La clé Claude n'est pas encore installée » et le reste marche.
   `DEPLOY_HOOK_URL` et `SEO_TOOL_PASSWORD` sont obsolètes.
 
 ## Tester avant d'envoyer
