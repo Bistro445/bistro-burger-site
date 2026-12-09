@@ -448,7 +448,7 @@
   const VARIANTS = 4;
   const pick = (list) => list[(state.variant || 0) % list.length];
   const todayText = () => dateFr(today());
-  const autoPhrase = () => pick(["Au menu aujourd’hui", "Ce midi au Bistro", "Aujourd’hui à l’ardoise", "Les plats du jour"]);
+  const autoPhrase = () => pick(["Au menu aujourd’hui", "Ce midi au Bistro", "Aujourd’hui à l’ardoise", "Aujourd’hui au Bistro"]);
   const platKicker = () => pick(["LE PLAT DU JOUR", "AU MENU AUJOURD’HUI", "À L’ARDOISE", "NOTRE PLAT DU JOUR"]);
   const sugKicker = (n) => (n > 1
     ? pick(["LES SUGGESTIONS", "NOS SUGGESTIONS", "EN SUGGESTION", "LES SUGGESTIONS DU JOUR"])

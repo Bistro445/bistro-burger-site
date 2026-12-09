@@ -2,7 +2,7 @@
 /* « Générer les descriptions » du Plat du jour express (09/12/2026) : 3 propositions, Simple / Soutenue / Détaillée,
    écrites SANS IA (gratuit, aucune clé) à partir de l'intitulé. Chaque clic sur « Relancer » donne d'autres tournures.
    Demande du restaurant (09/12/2026) : AUCUNE formule passe-partout (« un plat généreux », « savoureux », « gourmand »,
-   « plein de saveurs », « à partager en famille »…). On n'écrit que l'intitulé, sa sauce, ses accompagnements, et ce
+   « plein de saveurs », « à partager en famille », « laissez-vous tenter », « à savourer »…). On n'écrit que l'intitulé, sa sauce, ses accompagnements, et ce
    qu'est le plat ou un produit PAR DÉFINITION. Plat inconnu : pas de phrase en plus.
    Règle du site : jamais d'origine, de « fait maison », de « frais », d'allergène ni d'ingrédient non écrit.
    Pour ajouter un plat : une ligne [mot cherché sans accents, définition] dans DISHES ; un produit : dans DEFS. */
@@ -126,7 +126,7 @@ window.PlatDescriptions = (() => {
       "À l'ardoise du jour : " + m + withSauce + avec,
     ] : [def, "Aujourd'hui : " + m + ", " + lower(def), "À l'ardoise du jour : " + m + ", " + lower(def)];
     const soutenue = [
-      "Laissez-vous tenter par " + notre + m + withSauce + (sDef ? ", à savourer avec " + sDef : "") + "." + defS,
+      "Au menu du jour : " + notre + m + withSauce + avec + "." + defS,
       "Aujourd'hui, nous vous proposons " + notre + m + withSauce + avec + "." + defS,
       "À l'ardoise aujourd'hui : " + notre + m + withSauce + avec + "." + defS,
     ];
