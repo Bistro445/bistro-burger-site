@@ -514,22 +514,10 @@
         wrap(g, text, o.w).forEach((l, n) => { y += (n ? lead : first) * s; put(l); });
         return size;
       };
-      // Paragraphe justifié (bords alignés) ; la dernière ligne suit l'alignement du modèle.
+      // Paragraphe centré, sans justification (demande du 09/12/2026).
       const paragraph = (text, font, color, first, lead) => {
         g.font = font; g.fillStyle = color;
-        const rows = wrap(g, text, o.w), space = g.measureText(" ").width;
-        rows.forEach((l, n) => {
-          y += n ? lead : first;
-          if (!paint) return;
-          const words = l.split(" ");
-          const used = words.reduce((a, w) => a + g.measureText(w).width, 0);
-          const gap = words.length > 1 ? (o.w - used) / (words.length - 1) : 0;
-          if (n === rows.length - 1 || gap > space * 6) { put(l); return; }
-          g.textAlign = "left";
-          let x = o.x;
-          words.forEach((w) => { g.fillText(w, x, y); x += g.measureText(w).width + gap; });
-          g.textAlign = o.align;
-        });
+        wrap(g, text, o.w).forEach((l, n) => { y += n ? lead : first; put(l); });
       };
       // Prix en encoches : petit intitulé au-dessus, prix en gros ; côte à côte, ou l'une sous l'autre si la place manque.
       const pills = (list) => {
@@ -611,7 +599,7 @@
   function drawCard(g, list) {
     plainGround(g, pick(CARD_RINGS));
     const x = 71, w = 938, pad = 66, lw = 470, lh = logoHeight(lw, 250);
-    const body = menu(g, { x: x + pad, w: w - 2 * pad, align: "left", fg: GREEN, soft: "#3B6B62", kick: "#3F7D71", sep: "rgba(18,87,76,.28)" }, list);
+    const body = menu(g, { x: x + pad, w: w - 2 * pad, align: "center", fg: GREEN, soft: "#3B6B62", kick: "#3F7D71", sep: "rgba(18,87,76,.28)" }, list);
     const room = H - 2 * 90 - lh - 70 - 2 * pad - 40 - 86;
     const { s, h } = list.length ? fit(body, room, 1.35) : { s: 1, h: 120 };
     const cardH = h + 2 * pad;
@@ -629,7 +617,7 @@
     g.textAlign = "left";
   }
 
-  // Fond vert : texte crème aligné à gauche, photo en haut si elle est ajoutée.
+  // Fond vert : texte crème centré (demande du 09/12/2026 : pas de texte calé à gauche), photo en haut si elle est ajoutée.
   function drawGreen(g, list) {
     const M = 86, photo = state.photo;
     const f = g.createLinearGradient(0, 0, 0, H);
@@ -648,19 +636,21 @@
       d.addColorStop(0, "rgba(18,87,76,0)"); d.addColorStop(1, "#155E52");
       g.fillStyle = d; g.fillRect(0, 460, W, ph - 460);
       g.restore();
-      drawLogo(g, M, 90, 250);
+      drawLogo(g, (W - 250) / 2, 90, 250);
       y0 = ph + 20;
     } else {
       const [rx, ry] = pick(GREEN_RINGS);
       g.strokeStyle = "rgba(237,224,211,.10)"; g.lineWidth = 3;
       for (const r of [260, 195, 130]) { g.beginPath(); g.arc(rx, ry, r, 0, 7); g.stroke(); }
-      drawLogo(g, M, 130, 340);
+      drawLogo(g, (W - 340) / 2, 130, 340);
       y0 = 130 + logoHeight(340, 180) + 50;
     }
     g.fillStyle = SOFT; g.font = "italic 400 44px Geologica";
-    g.fillText(todayText(), M, y0 + 40);
+    g.textAlign = "center";
+    g.fillText(todayText(), W / 2, y0 + 40);
+    g.textAlign = "left";
     const top = y0 + 90, bottom = H - 110;
-    const body = menu(g, { x: M, w: W - 2 * M, align: "left", fg: CREAM, soft: SOFT, kick: "rgba(237,224,211,.66)", sep: "rgba(237,224,211,.35)" }, list);
+    const body = menu(g, { x: M, w: W - 2 * M, align: "center", fg: CREAM, soft: SOFT, kick: "rgba(237,224,211,.66)", sep: "rgba(237,224,211,.35)" }, list);
     if (!list.length) { emptyNote(g, top + 120, SOFT); return; }
     const { s, h } = fit(body, bottom - top, 1.4);
     body(s, true, top + Math.max(0, (bottom - top - h) / 2));
