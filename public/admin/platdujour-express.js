@@ -459,8 +459,8 @@
   function wrap(g, text, max) {
     const lines = [];
     let cur = "";
-    // Un nombre reste collé au mot suivant (« 3 viandes »).
-    for (const word of text.trim().replace(/\s+/g, " ").replace(/(^| )(\d+) /g, "$1$2 ").split(" ")) {
+    // Un nombre reste collé au mot suivant (« 3 viandes ») ; « : ; ! ? » restent collés au mot d'avant (jamais en début de ligne).
+    for (const word of text.trim().replace(/\s+/g, " ").replace(/(^| )(\d+) /g, "$1$2 ").replace(/ ([:;!?»])/g, " $1").replace(/« /g, "« ").split(" ")) {
       const next = cur ? cur + " " + word : word;
       if (g.measureText(next).width > max && cur) { lines.push(cur); cur = word; } else cur = next;
     }

@@ -108,10 +108,11 @@ window.PlatDescriptions = (() => {
     const v = version || 0;
     const { main, sauce, sides } = split(title);
     if (!main) return { simple: "", soutenue: "", detaillee: "" };
-    const m = lower(main), notre = plural(main) ? "nos " : "notre ";
+    const many = plural(main), m = lower(main), notre = many ? "nos " : "notre ";
     const def = definition(main), defS = def ? " " + def + "." : "";
     const masc = sauce && /^(?:jus|beurre|coulis)/i.test(sauce);
-    const withSauce = sauce ? " et " + (masc ? "son " : "sa ") + sauce : "";
+    // « Aiguillettes de poulet et LEUR crème », « Paupiette et SA sauce », « Pavé et SON beurre blanc ».
+    const withSauce = sauce ? " et " + (many ? "leur " : masc ? "son " : "sa ") + sauce : "";
     const nappe = sauce ? (masc ? "d'un " : "d'une ") + sauce : "";
     const s1 = sidesText(sides, false), sDef = sidesText(sides, true);
     const avec = s1 ? ", avec " + s1 : "";
