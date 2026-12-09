@@ -123,23 +123,35 @@ fichier public `data.generated.js`. Mise en service : exécuter **une seule fois
 - Les PDF de Noël (espace `site-docs`) ne passent PAS par le relais.
 
 ## Plat du jour express (admin, ajouté en décembre 2026)
-- Rubrique `public/admin/platdujour-express.js` : on écrit le plat et son prix, on clique « Publier ». Pendant la frappe, des règles simples (sans IA, sans clé) écrivent la phrase,
-  l'aperçu et la story 1080 × 1920 (3 modèles ; sur téléphone le partage s'ouvre après la publication). « Publier » écrit la même clé
-  `plat_du_jour` que la rubrique « Plat du jour » (`/api/admin/content`). Nom et prix obligatoires, relecture après envoi,
-  refus si le plat a été modifié ailleurs entre-temps, bouton « Remettre la version précédente » (gardée dans le navigateur).
-- Descriptions automatiques : `public/admin/platdujour-descriptions.js` (phrases par plat, à compléter là). N'y écrire que ce qui est vrai par
-  définition du plat : jamais d'origine, de « fait maison », d'allergène ni d'ingrédient non écrit par la personne.
-- Deux cases : le plat, et les suggestions (une par ligne). Case du plat vide + plat en ligne daté du jour : il reste et la suggestion s'ajoute.
-- Au moins une suggestion est exigée : sans suggestion, l'accueil montre son texte de secours (burger et prix périmés).
-- « Régénérer la story » (04/12/2026) : 4 présentations par modèle (décor + phrase d'accroche : `pick()` / `state.variant`),
-  jamais le texte du plat. « Demander une modification » : petite discussion SANS IA (`runCommand`, règles simples :
-  prix, nom, accompagnement, description, horaire, accroche, modèle, date, photo, « suggestion 1 », « annule », « aide »).
-  Une consigne non comprise reçoit « Je n'ai pas compris » ; rien n'est publié avant « Publier ».
-- « Autre description » (09/12/2026) : bouton + « autre description » dans la discussion ; 5 versions par plat (`PlatDescriptions.variants`,
-  la 1re = version d'origine, la dernière = courte), version gardée dans `p.descV`. Le texte n'est recopié que s'il est donné
-  clairement (« description : … », entre guillemets, « remplace la description par … ») ; une consigne (« modifie la description pour… »)
-  n'est plus recopiée : l'outil répond qu'il ne sait pas réécrire sans IA. « Description plus courte » garde la 1re phrase.
-- Pas de programmation : publier un plat daté d'un autre jour remplace tout de suite celui en ligne (l'admin l'indique).
+- Rubrique `public/admin/platdujour-express.js`, **refaite le 09/12/2026** : formulaire fixe, dans l'ordre « Plat du jour » puis
+  « Suggestions » (liste : « + Ajouter une suggestion », ✕ pour en retirer une). Chaque plat : intitulé, description, prix sur place,
+  prix à emporter (+ horaire facultatif pour le plat du jour). À l'ouverture, le formulaire montre **ce qui est en ligne** ;
+  « Repartir de ce qui est en ligne » efface la saisie. « Publier » écrit la même clé `plat_du_jour` que la rubrique « Plat du jour »
+  (`/api/admin/content`) : intitulé et prix obligatoires, au moins une suggestion (sinon l'accueil montre son texte de secours),
+  relecture après envoi, puis lecture de l'adresse publique `/api/plat-du-jour?t=…` pour annoncer « la page d'accueil affiche déjà
+  le nouveau plat ». Refus une fois si le plat a été modifié ailleurs entre-temps ; « Remettre la version précédente » (navigateur).
+- **La date publiée et affichée est toujours celle du jour** (plus de choix de date). Chaque suggestion garde dans `date` le jour où elle a été
+  ajoutée ou décalée (champ en plus dans `suggestions[]`, ignoré par le site public).
+- « Décaler en suggestion » (bouton du plat du jour, ou « décale » dans la discussion) : le plat passe en tête des suggestions avec la date
+  du jour et la case se vide. Pas de chemin inverse (demande du restaurant) : la pile « annule » de la discussion est vidée à ce moment.
+- « Générer les descriptions » (par plat) : `POST /api/admin/descriptions {titre}` (api/admin/descriptions.js, session admin) → Claude
+  (`claude-opus-5-5`, effort low, réponse JSON imposée) renvoie 3 propositions Simple / Soutenue / Détaillée ; un clic en choisit une,
+  elle reste modifiable ; on peut relancer. Ton chaleureux et familial ; consigne : rien d'inventé (règle du site). Appel HTTP direct
+  (pas de module npm : package-lock.json ne peut pas être mis à jour sur ce PC). Clé : variable Hostinger **`ANTHROPIC_API_KEY`** ;
+  clé absente / refusée / sans crédit → message clair dans l'admin. 40 demandes par compte et par heure au plus.
+- Story : **une image pour le plat du jour, une autre pour toutes les suggestions** (demande du 09/12/2026 ; onglets « Image du plat du
+  jour / des suggestions »). Une rubrique vide n'a pas d'image ; dans une image, un prix vide (sur place ou à emporter), une description
+  ou un horaire vides ne sont pas dessinés et le texte se resserre / s'agrandit (`menu()` + `fit()`). 3 modèles (Carte crème, Fond vert
+  avec photo facultative, Annonce). « Enregistrer les images » les télécharge toutes ; Instagram reçoit une story par image.
+- « Régénérer la story » : 4 présentations par modèle (décor + intitulés de rubrique : `pick()` / `state.variant`), jamais le texte des plats.
+  « Demander une modification » : petite discussion SANS IA (`runCommand` : prix, nom, description donnée clairement (« description : … »),
+  « génère les descriptions » (appelle Claude), horaire, accroche, modèle, photo, « décale », « suggestion 1 », « annule », « aide »).
+  Une consigne n'est jamais recopiée comme description. Rien n'est publié avant « Publier ».
+- Brouillon (navigateur, clé `platdujour-express-v2`) : gardé seulement si la saisie diffère de ce qui est en ligne, repris seulement le même
+  jour et si le plat en ligne n'a pas changé depuis.
+- **Bug corrigé le 09/12/2026 (« l'ancien plat reste affiché »)** : le CDN d'Hostinger gardait `/api/plat-du-jour` en copie (jusqu'à
+  20 min constatées malgré `s-maxage=15`) et l'accueil remplaçait le nouveau plat par cette copie. Maintenant `no-store` côté serveur
+  et `?t=<heure>` côté `script.js`. Ne pas remettre de cache sur cette adresse.
 - **Stories Instagram automatiques** (04/12/2026) : `lib/instagram.js` + `api/admin/instagram.js`, API officielle Meta
   « Instagram API with Instagram login » (graph.instagram.com, `media_type=STORIES`, JPEG uniquement). L'admin envoie le JPEG,
   le serveur le sert quelques heures à `/media/story/<aléatoire>.jpg` (Meta va le chercher), crée le conteneur, attend
@@ -164,6 +176,8 @@ ligne** : tout `push` sur la branche déployée part en production après un red
   "nouvelle réservation/commande" au restaurant. Modèles (couleurs, texte) dans `api/_lib/emailTemplates.js`, envoi dans
   `api/_lib/mailer.js`. Sans ces variables : pas d'e-mail client (l'admin le signale) et les alertes repassent par
   formsubmit.co (ancien système, simple). Plan Resend gratuit : 3 000 e-mails par mois.
+  `ANTHROPIC_API_KEY` (facultative, 09/12/2026) : clé Claude pour « Générer les descriptions » du plat du jour express ; sans elle,
+  l'admin affiche « La clé Claude n'est pas encore installée » et le reste marche.
   `DEPLOY_HOOK_URL` et `SEO_TOOL_PASSWORD` sont obsolètes.
 
 ## Tester avant d'envoyer

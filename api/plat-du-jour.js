@@ -32,6 +32,9 @@ module.exports = async (req, res) => {
     return;
   }
 
-  res.setHeader("Cache-Control", "public, max-age=0, s-maxage=15, stale-while-revalidate=45");
+  // Jamais de copie : le CDN d'Hostinger gardait cette réponse jusqu'à 20 minutes (constaté le 09/12/2026), et l'accueil
+  // remplaçait alors le nouveau plat par l'ancien après une publication.
+  res.setHeader("Cache-Control", "no-store, max-age=0");
+  res.setHeader("CDN-Cache-Control", "no-store");
   res.status(200).json({ value: data ? data.value : null });
 };

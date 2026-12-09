@@ -694,7 +694,8 @@
   })();
   /* Rafraîchit plat du jour / suggestions en tâche de fond, sans attendre */
   /* le prochain déploiement complet du site (jusqu'à 60s sinon).          */
-  fetch("/api/plat-du-jour")
+  /* Adresse unique à chaque visite : aucune copie du CDN ne peut remettre l'ancien plat (bug du 09/12/2026). */
+  fetch("/api/plat-du-jour?t=" + Date.now(), { cache: "no-store" })
     .then((r) => (r.ok ? r.json() : null))
     .then((json) => { if (json && json.value) renderPlatDuJour(json.value); })
     .catch(() => {});
