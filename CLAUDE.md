@@ -145,7 +145,10 @@ fichier public `data.generated.js`. Mise en service : exécuter **une seule fois
   Règle du site : rien d'inventé (ni origine, ni « fait maison », ni allergène, ni ingrédient non écrit).
 - Story : **une image par plat** : le plat du jour, puis chaque suggestion à part (demande répétée du restaurant le 09/12/2026 :
   jamais deux plats sur le même visuel ; onglets « Image : Plat du jour / Suggestion 1 / Suggestion 2… »). Un plat sans intitulé
-  n'a pas d'image ; dans une image, un prix vide (sur place ou à emporter), une description
+  n'a pas d'image. Mise en page d'un plat (demande du 09/12/2026) : en gros **le plat seul** (« Paupiette de porc ») ; la sauce et
+  les accompagnements de l'intitulé passent en tête du **paragraphe justifié** avec la description (pas répétés si la description les
+  cite déjà : `PlatDescriptions.splitTitle` / `mentions`) ; les prix dans **deux encoches** « SUR PLACE / À EMPORTER » (`pills()`).
+  Le site public garde l'intitulé complet. Dans une image, un prix vide (sur place ou à emporter), une description
   ou un horaire vides ne sont pas dessinés et le texte se resserre / s'agrandit (`menu()` + `fit()`). 3 modèles (Carte crème, Fond vert
   avec photo facultative, Annonce). « Enregistrer les images » les télécharge toutes ; Instagram reçoit une story par image.
 - « Régénérer la story » : 4 présentations par modèle (décor + intitulés de rubrique : `pick()` / `state.variant`), jamais le texte des plats.

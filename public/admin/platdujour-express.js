@@ -493,8 +493,16 @@
     return out;
   }
   const pageOf = (p) => Math.max(0, sections().findIndex((sec) => sec.dishes.includes(p)));
-  // Prix sur place et prix à emporter : chacun n'apparaît que s'il est rempli.
-  const priceParts = (p) => [cleanPrice(p.surPlace) && "Sur place " + cleanPrice(p.surPlace) + " €", cleanPrice(p.emporter) && "À emporter " + cleanPrice(p.emporter) + " €"].filter(Boolean);
+  // Prix dans des encoches (demande du 09/12/2026) : [intitulé, prix]. Un prix vide n'a pas d'encoche (Publier les exige tous deux).
+  const priceParts = (p) => [cleanPrice(p.surPlace) && ["SUR PLACE", cleanPrice(p.surPlace) + " €"], cleanPrice(p.emporter) && ["À EMPORTER", cleanPrice(p.emporter) + " €"]].filter(Boolean);
+  // Titre du visuel = le plat seul ; sauce et accompagnements passent dans le paragraphe (demande du 09/12/2026).
+  function storyText(p) {
+    const title = p.titre.trim(), desc = p.description.trim(), PD = window.PlatDescriptions;
+    if (!PD || !PD.splitTitle) return { title, para: desc };
+    const { main, rest } = PD.splitTitle(title);
+    const restSentence = rest && !(desc && PD.mentions(desc, rest)) ? rest.charAt(0).toUpperCase() + rest.slice(1).replace(/[.\s]*$/, ".") : "";
+    return { title: main, para: [restSentence, desc].filter(Boolean).join(" ") };
+  }
   // Dessine les rubriques à partir de « top » (échelle s) et renvoie la hauteur. Sans « paint », mesure seulement.
   function menu(g, o, list) {
     return (s, paint, top) => {
@@ -505,6 +513,59 @@
         g.font = font; g.fillStyle = color;
         wrap(g, text, o.w).forEach((l, n) => { y += (n ? lead : first) * s; put(l); });
         return size;
+      };
+      // Paragraphe justifié (bords alignés) ; la dernière ligne suit l'alignement du modèle.
+      const paragraph = (text, font, color, first, lead) => {
+        g.font = font; g.fillStyle = color;
+        const rows = wrap(g, text, o.w), space = g.measureText(" ").width;
+        rows.forEach((l, n) => {
+          y += n ? lead : first;
+          if (!paint) return;
+          const words = l.split(" ");
+          const used = words.reduce((a, w) => a + g.measureText(w).width, 0);
+          const gap = words.length > 1 ? (o.w - used) / (words.length - 1) : 0;
+          if (n === rows.length - 1 || gap > space * 6) { put(l); return; }
+          g.textAlign = "left";
+          let x = o.x;
+          words.forEach((w) => { g.fillText(w, x, y); x += g.measureText(w).width + gap; });
+          g.textAlign = o.align;
+        });
+      };
+      // Prix en encoches : petit intitulé au-dessus, prix en gros ; côte à côte, ou l'une sous l'autre si la place manque.
+      const pills = (list) => {
+        const LS = 24 * s, VS = 50 * s, padX = 34 * s, h = 124 * s, gap = 22 * s;
+        const ink = o.fg === GREEN ? CREAM : GREEN;
+        const widths = list.map(([label, value]) => {
+          g.font = `600 ${LS}px Rubik`;
+          if ("letterSpacing" in g) g.letterSpacing = "2px";
+          const a = g.measureText(label).width;
+          if ("letterSpacing" in g) g.letterSpacing = "0px";
+          g.font = `800 ${VS}px Rubik`;
+          return Math.max(a, g.measureText(value).width) + 2 * padX;
+        });
+        const oneRow = widths.reduce((a, b) => a + b, 0) + gap * (widths.length - 1) <= o.w;
+        const rows = oneRow ? [list.map((x, k) => k)] : list.map((x, k) => [k]);
+        y += 40 * s;
+        rows.forEach((row, r) => {
+          if (r) y += gap;
+          const rowW = row.reduce((a, k) => a + widths[k], 0) + gap * (row.length - 1);
+          let x = o.align === "center" ? o.x + (o.w - rowW) / 2 : o.x;
+          row.forEach((k) => {
+            if (paint) {
+              box(g, x, y, widths[k], h, 22 * s, o.fg);
+              g.textAlign = "center"; g.fillStyle = ink;
+              g.font = `600 ${LS}px Rubik`;
+              if ("letterSpacing" in g) g.letterSpacing = "2px";
+              g.fillText(list[k][0], x + widths[k] / 2, y + 46 * s);
+              if ("letterSpacing" in g) g.letterSpacing = "0px";
+              g.font = `800 ${VS}px Rubik`;
+              g.fillText(list[k][1], x + widths[k] / 2, y + 102 * s);
+              g.textAlign = o.align;
+            }
+            x += widths[k] + gap;
+          });
+          y += h;
+        });
       };
       g.textAlign = o.align;
       list.forEach((sec, k) => {
@@ -520,16 +581,12 @@
         if ("letterSpacing" in g) g.letterSpacing = "0px";
         sec.dishes.forEach((p, j) => {
           // Un seul plat par image : même grande taille pour le plat du jour et pour chaque suggestion.
-          const T = 84, D = 36, P = 42;
-          lines(p.titre.trim(), `800 ${T * s}px Rubik`, o.fg, T, j ? T * 1.6 : T * 1.3, T * 1.06);
-          if (p.description.trim()) lines(p.description.trim(), `400 ${D * s}px Geologica`, o.soft, D, D * 1.75, D * 1.4);
+          const T = 88, D = 36;
+          const txt = storyText(p);
+          lines(txt.title, `800 ${T * s}px Rubik`, o.fg, T, j ? T * 1.6 : T * 1.3, T * 1.06);
+          if (txt.para) paragraph(txt.para, `400 ${D * s}px Geologica`, o.soft, D * 1.75 * s, D * 1.42 * s);
           const pr = priceParts(p);
-          if (pr.length) {
-            g.font = `700 ${P * s}px Rubik`;
-            const one = pr.join("   ·   ");
-            if (g.measureText(one).width <= o.w) lines(one, g.font, o.fg, P, P * 1.75, P * 1.3);
-            else pr.forEach((t, n) => lines(t, `700 ${P * s}px Rubik`, o.fg, P, n ? P * 1.3 : P * 1.75, P * 1.3));
-          }
+          if (pr.length) pills(pr);
           if (!j && sec.big && p.horaire.trim()) lines(p.horaire.trim(), `italic 400 ${30 * s}px Geologica`, o.soft, 30, 30 * 1.6, 30 * 1.4);
         });
       });
