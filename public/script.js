@@ -690,12 +690,13 @@
       const sugPrice = document.getElementById("sug-price");
       if (sugPrice) sugPrice.textContent = "";
       const sugNav = document.getElementById("sug-nav");
-      if (sugNav) sugNav.hidden = true;
+      // « hidden » ne suffit pas : le style écrit dans la page (display:flex) l'emporte.
+      if (sugNav) sugNav.style.display = "none";
       return;
     }
     renderPdjSuggestion();
     const navEl = document.getElementById("sug-nav");
-    if (navEl) navEl.hidden = pdjSuggestions.length <= 1;
+    if (navEl) { navEl.hidden = pdjSuggestions.length <= 1; navEl.style.display = pdjSuggestions.length > 1 ? "flex" : "none"; }
   }
   renderPlatDuJour(PLAT_DU_JOUR);
   (function bindPdjNav() {
