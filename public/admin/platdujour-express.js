@@ -537,10 +537,22 @@
         wrap(g, text, o.w).forEach((l, n) => { y += (n ? lead : first) * s; put(l); });
         return size;
       };
-      // Paragraphe centré, sans justification (demande du 09/12/2026).
+      // Paragraphe : centré sur Carte crème / Annonce (09/12/2026) ; JUSTIFIÉ sur Fond vert (o.justify, demande du 10/12/2026 :
+      // « justifie les textes ») : chaque ligne remplit la largeur, sauf la dernière, calée à gauche.
       const paragraph = (text, font, color, first, lead) => {
         g.font = font; g.fillStyle = color;
-        wrap(g, text, o.w).forEach((l, n) => { y += n ? lead : first; put(l); });
+        const ls = wrap(g, text, o.w);
+        ls.forEach((l, n) => {
+          y += n ? lead : first;
+          const words = l.split(" ");
+          if (!paint || !o.justify || n === ls.length - 1 || words.length < 2) { put(l); return; }
+          const sizes = words.map((w) => g.measureText(w).width);
+          const space = (o.w - sizes.reduce((a, b) => a + b, 0)) / (words.length - 1);
+          let x = o.x;
+          g.textAlign = "left";
+          words.forEach((w, k) => { g.fillText(w, x, y); x += sizes[k] + space; });
+          g.textAlign = o.align;
+        });
       };
       // Prix en encoches : petit intitulé au-dessus, prix en gros ; côte à côte, ou l'une sous l'autre si la place manque.
       const pills = (list) => {
@@ -673,7 +685,7 @@
     g.textAlign = "left";
     g.fillText(todayText(), M, y0 + 40);
     const top = y0 + 90, bottom = H - 110;
-    const body = menu(g, { x: M, w: W - 2 * M, align: "left", fg: CREAM, soft: SOFT, kick: "rgba(237,224,211,.66)", sep: "rgba(237,224,211,.35)" }, list);
+    const body = menu(g, { x: M, w: W - 2 * M, align: "left", justify: true, fg: CREAM, soft: SOFT, kick: "rgba(237,224,211,.66)", sep: "rgba(237,224,211,.35)" }, list);
     if (!list.length) { emptyNote(g, top + 120, SOFT); return; }
     const { s, h } = fit(body, bottom - top, 1.4);
     body(s, true, top + Math.max(0, (bottom - top - h) / 2));

@@ -155,7 +155,7 @@ fichier public `data.generated.js`. Mise en service : exécuter **une seule fois
   jamais deux plats sur le même visuel ; onglets « Image : Plat du jour / Suggestion 1 / Suggestion 2… »). Un plat sans intitulé
   n'a pas d'image. Mise en page d'un plat : en gros **l'intitulé COMPLET, jamais coupé** (demande du 10/12/2026 : « son riz basmati fait
   partie du plat », remplace le titre court du 09/12) ; dessous, la **description seule** en paragraphe (**centré** sur Carte crème et Annonce ; **aligné à gauche** sur Fond vert, logo et date compris :
-  demande du 10/12/2026, « ne centre pas les textes, mets en ligne », format des suggestions ; jamais justifié : `storyText()`) ; les prix dans **deux encoches** « SUR PLACE / À EMPORTER » (`pills()`). Dans une image, un prix vide (sur place ou à emporter), une description
+  demande du 10/12/2026, « ne centre pas les textes, mets en ligne », format des suggestions ; sur Fond vert la DESCRIPTION est justifiée (10/12/2026, `o.justify` de `menu()`), les titres non : `storyText()`) ; les prix dans **deux encoches** « SUR PLACE / À EMPORTER » (`pills()`). Dans une image, un prix vide (sur place ou à emporter), une description
   ou un horaire vides ne sont pas dessinés et le texte se resserre / s'agrandit (`menu()` + `fit()`). 3 modèles (Carte crème, Fond vert
   avec photo facultative, Annonce). « Enregistrer les images » les télécharge toutes ; Instagram reçoit une story par image.
 - « Régénérer la story » : 4 présentations par modèle (décor + intitulés de rubrique : `pick()` / `state.variant`), jamais le texte des plats.
