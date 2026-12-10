@@ -197,7 +197,7 @@
     '<div class="px-tabs px-chat-ideas" id="px-chat-ideas" aria-label="Exemples"></div></section>' +
     '<section><h2>Sur le site</h2><div id="px-preview"></div></section></aside></div>';
 
-  /* ---------- Descriptions : ChatGPT d'abord (api/admin/descriptions.js, clé OPENAI_API_KEY sur le serveur, 10/12/2026),
+  /* ---------- Descriptions : IA du serveur d'abord (api/admin/descriptions.js : Gemini gratuit ou ChatGPT, clés GEMINI_API_KEY / OPENAI_API_KEY, 10/12/2026),
      sinon jusqu'à 3 propositions écrites SANS IA (platdujour-descriptions.js, gratuit) ---------- */
   const gens = new WeakMap();
   async function generate(p) {
@@ -221,9 +221,9 @@
       const j = await r.json().catch(() => ({}));
       if (r.ok && Array.isArray(j.list) && j.list.length) list = j.list;
       // Sans clé installée : descriptions gratuites, sans message d'erreur.
-      else if (j.code !== "no_key") note = (j.error || "ChatGPT n'a pas répondu.") + " Voici des descriptions simples à la place.";
+      else if (j.code !== "no_key") note = (j.error || "L'IA n'a pas répondu.") + " Voici des descriptions écrites sans IA à la place.";
     } catch {
-      note = "ChatGPT n'a pas répondu. Voici des descriptions simples à la place.";
+      note = "L'IA n'a pas répondu. Voici des descriptions écrites sans IA à la place.";
     }
     if (titre !== p.titre.trim()) return; // l'intitulé a changé pendant l'attente : on ne mélange pas
     if (list) {
@@ -240,7 +240,7 @@
     const g = gens.get(p) || {};
     const zone = el("div", { className: "px-gen", id: "px-gen" + i });
     if (g.error) zone.append(el("p", { className: "login-error", textContent: g.error }));
-    if (g.loading) zone.append(el("p", { className: "dashboard-note", textContent: "ChatGPT écrit les descriptions… (quelques secondes)" }));
+    if (g.loading) zone.append(el("p", { className: "dashboard-note", textContent: "L'IA écrit les descriptions… (quelques secondes)" }));
     if (g.note) zone.append(el("p", { className: "dashboard-note", textContent: g.note }));
     if (g.list && !g.loading) {
       zone.append(el("p", { className: "dashboard-note", textContent: "Cliquez sur celle qui vous plaît. Vous pourrez encore la modifier." }));

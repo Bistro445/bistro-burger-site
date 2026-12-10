@@ -135,12 +135,15 @@ fichier public `data.generated.js`. Mise en service : exécuter **une seule fois
   ajoutée ou décalée (champ en plus dans `suggestions[]`, ignoré par le site public).
 - « Décaler en suggestion » (bouton du plat du jour, ou « décale » dans la discussion) : le plat passe en tête des suggestions avec la date
   du jour et la case se vide. Pas de chemin inverse (demande du restaurant) : la pile « annule » de la discussion est vidée à ce moment.
-- **ChatGPT pour les descriptions (10/12/2026, demande du restaurant : « plus juste »)** : « Générer les descriptions » appelle
-  d'abord `api/admin/descriptions.js` (OpenAI, Chat Completions, modèle `OPENAI_MODEL`, par défaut `gpt-5.4-mini` ; clé
-  `OPENAI_API_KEY` dans Hostinger, **jamais dans le code ni le chat**). 3 propositions (courte, moyenne, complète) sur le modèle
-  de la description écrite par le restaurant pour l'Échine de porc ; mots interdits filtrés par le serveur ; 40 demandes/heure
-  par compte. Sans clé (`code: "no_key"`) ou en cas d'erreur : repli automatique sur les descriptions gratuites ci-dessous.
-- Descriptions gratuites (repli) : jusqu'à 3 propositions **sans étiquette** (plus de « Simple / Soutenue / Détaillée »),
+- **IA pour les descriptions (10/12/2026, demande du restaurant : « plus juste »)** : « Générer les descriptions » appelle
+  d'abord `api/admin/descriptions.js` : **Gemini** (Google, formule gratuite, clé `GEMINI_API_KEY`, modèle `GEMINI_MODEL`, par défaut
+  `gemini-flash-latest`) essayé en premier, puis **ChatGPT** (`OPENAI_API_KEY`, `OPENAI_MODEL`, par défaut `gpt-5.4-mini`). Clés dans
+  Hostinger, **jamais dans le code ni le chat**. 3 propositions (courte, moyenne, complète) sur le modèle de la description
+  écrite par le restaurant pour l'Échine de porc ; mots interdits filtrés par le serveur ; 40 demandes/heure par compte. Sans clé
+  (`code: "no_key"`) ou en cas d'erreur : repli automatique sur les descriptions sans IA ci-dessous.
+- Descriptions sans IA (repli, gratuites) : **lexique LEX** (10/12/2026, une centaine de morceaux, poissons, accompagnements, sauces,
+  fromages, définis comme « L'échine de porc est un morceau prélevé dans le cou du porc… » / « …accompagné de riz basmati, une variété
+  de riz… ») + DISHES ; jusqu'à 3 propositions **sans étiquette** (plus de « Simple / Soutenue / Détaillée »),
   de la plus courte à la plus complète, écrites **sans IA** dans le navigateur (`public/admin/platdujour-descriptions.js`,
   `PlatDescriptions.propose(intitulé, version)` → tableau de textes), à partir de l'intitulé découpé en plat, sauce et
   accompagnements ; « Relancer » change de tournure. Un clic en choisit une, elle reste modifiable. **La description décrit
@@ -186,7 +189,7 @@ ligne** : tout `push` sur la branche déployée part en production après un red
 - Variables d'environnement (jamais dans le code, jamais dans le chat) : `SUPABASE_URL`, `SUPABASE_ANON_KEY`,
   `SUPABASE_SERVICE_ROLE_KEY`, `SITE_URL`, `ALERT_EMAIL` (adresse de secours des alertes, par défaut brasserie.zone.avon@gmail.com), `RECAPTCHA_SITE_KEY`/`RECAPTCHA_SECRET_KEY`, `VAPID_*`,
   `MAINTENANCE_MODE` (="true" met le site en maintenance), `PREVIEW_KEY` (accès privé via `/preview/<clé>`).
-  Facultatives : `OPENAI_API_KEY` (+ `OPENAI_MODEL`) : descriptions du plat du jour par ChatGPT, `BREVO_*` (newsletter, pas encore reliée), `GOOGLE_CSE_*`, et `RESEND_API_KEY` + `RESEND_FROM_EMAIL` (+ `RESEND_REPLY_TO`) :
+  Facultatives : `GEMINI_API_KEY` (+ `GEMINI_MODEL`, gratuit) et `OPENAI_API_KEY` (+ `OPENAI_MODEL`) : descriptions du plat du jour par IA, `BREVO_*` (newsletter, pas encore reliée), `GOOGLE_CSE_*`, et `RESEND_API_KEY` + `RESEND_FROM_EMAIL` (+ `RESEND_REPLY_TO`) :
   e-mails soignés par Resend : confirmation au client quand le restaurant clique sur "Confirmer" dans l'admin, et alertes
   "nouvelle réservation/commande" au restaurant. Modèles (couleurs, texte) dans `api/_lib/emailTemplates.js`, envoi dans
   `api/_lib/mailer.js`. Sans ces variables : pas d'e-mail client (l'admin le signale) et les alertes repassent par
