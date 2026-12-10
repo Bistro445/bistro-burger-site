@@ -680,6 +680,17 @@
       pdjDescEl.hidden = !plat.description;
     }
     pdjSetText("pdj-price", plat.price);
+    // Pas de suggestion du jour (permis depuis le 10/12/2026) : l'encadré disparaît et le plat du jour prend toute la largeur,
+    // au lieu d'afficher l'exemple écrit dans la page.
+    const sugCard = document.getElementById("sug-card");
+    if (sugCard) {
+      sugCard.style.display = pdjSuggestions.length ? "flex" : "none";
+      const grid = document.getElementById("pdj-grid");
+      if (grid) {
+        if (pdjSuggestions.length) grid.style.removeProperty("grid-template-columns");
+        else grid.style.setProperty("grid-template-columns", "1fr", "important");
+      }
+    }
     if (!pdjSuggestions.length) return;
     renderPdjSuggestion();
     const navEl = document.getElementById("sug-nav");

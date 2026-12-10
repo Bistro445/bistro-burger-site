@@ -365,8 +365,7 @@
       if (!cleanPrice(p.surPlace)) return ["Il manque le prix sur place pour " + name + ".", "px-f" + i + "-surPlace"];
       if (!cleanPrice(p.emporter)) return ["Il manque le prix à emporter pour " + name + ".", "px-f" + i + "-emporter"];
     }
-    // Sans suggestion, la page d'accueil afficherait son texte de secours (un burger et un prix périmés).
-    if (!buildValue().suggestions.length) return ["Le site a besoin d'au moins une suggestion. Ajoutez-en une.", ""];
+    // Aucune suggestion : permis depuis le 10/12/2026 (l'accueil cache alors l'encadré « Suggestion du jour »).
     return null;
   }
 
