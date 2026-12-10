@@ -197,32 +197,52 @@
     '<div class="px-tabs px-chat-ideas" id="px-chat-ideas" aria-label="Exemples"></div></section>' +
     '<section><h2>Sur le site</h2><div id="px-preview"></div></section></aside></div>';
 
-  /* ---------- Descriptions : jusqu'à 3 propositions écrites SANS IA (platdujour-descriptions.js, gratuit, aucune clé) ---------- */
+  /* ---------- Descriptions : ChatGPT d'abord (api/admin/descriptions.js, clé OPENAI_API_KEY sur le serveur, 10/12/2026),
+     sinon jusqu'à 3 propositions écrites SANS IA (platdujour-descriptions.js, gratuit) ---------- */
   const gens = new WeakMap();
-  function generate(p) {
+  async function generate(p) {
     const prev = gens.get(p);
-    if (!p.titre.trim()) {
+    const titre = p.titre.trim();
+    if (!titre) {
       gens.set(p, { error: "Écrivez d'abord l'intitulé du plat." });
       updateGen(p);
       return;
     }
-    if (!window.PlatDescriptions) {
-      gens.set(p, { error: "Les descriptions automatiques n'ont pas pu se charger. Rechargez la page, ou écrivez la description à la main." });
-      updateGen(p);
-      return;
+    if (prev && prev.loading) return;
+    // Chaque relance demande d'autres tournures ; un nouvel intitulé repart de zéro.
+    const same = prev && prev.titre === titre;
+    const version = same ? prev.version + 1 : 0;
+    gens.set(p, Object.assign({}, same ? prev : {}, { loading: true, error: "", titre, version }));
+    updateGen(p);
+    let list = null, note = "";
+    try {
+      const headers = Object.assign({ "Content-Type": "application/json" }, await window.adminAuth.authHeader());
+      const r = await fetch("/api/admin/descriptions", { method: "POST", headers, body: JSON.stringify({ titre, avoid: same && prev.ai ? prev.list : [] }) });
+      const j = await r.json().catch(() => ({}));
+      if (r.ok && Array.isArray(j.list) && j.list.length) list = j.list;
+      // Sans clé installée : descriptions gratuites, sans message d'erreur.
+      else if (j.code !== "no_key") note = (j.error || "ChatGPT n'a pas répondu.") + " Voici des descriptions simples à la place.";
+    } catch {
+      note = "ChatGPT n'a pas répondu. Voici des descriptions simples à la place.";
     }
-    // Chaque relance passe à d'autres tournures ; un nouvel intitulé repart de la première.
-    const version = prev && prev.titre === p.titre.trim() ? prev.version + 1 : 0;
-    // Propositions sans étiquette (plus de « Simple / Soutenue / Détaillée » : demande du 09/12/2026).
-    const list = window.PlatDescriptions.propose(p.titre, version);
-    gens.set(p, { list, version, titre: p.titre.trim() });
+    if (titre !== p.titre.trim()) return; // l'intitulé a changé pendant l'attente : on ne mélange pas
+    if (list) {
+      gens.set(p, { list, version, titre, ai: true });
+    } else if (window.PlatDescriptions) {
+      // Propositions sans étiquette (plus de « Simple / Soutenue / Détaillée » : demande du 09/12/2026).
+      gens.set(p, { list: window.PlatDescriptions.propose(p.titre, version), version, titre, note });
+    } else {
+      gens.set(p, { error: "Les descriptions automatiques n'ont pas pu se charger. Rechargez la page, ou écrivez la description à la main." });
+    }
     updateGen(p);
   }
   function genZone(p, i) {
     const g = gens.get(p) || {};
     const zone = el("div", { className: "px-gen", id: "px-gen" + i });
     if (g.error) zone.append(el("p", { className: "login-error", textContent: g.error }));
-    if (g.list) {
+    if (g.loading) zone.append(el("p", { className: "dashboard-note", textContent: "ChatGPT écrit les descriptions… (quelques secondes)" }));
+    if (g.note) zone.append(el("p", { className: "dashboard-note", textContent: g.note }));
+    if (g.list && !g.loading) {
       zone.append(el("p", { className: "dashboard-note", textContent: "Cliquez sur celle qui vous plaît. Vous pourrez encore la modifier." }));
       g.list.forEach((text) => {
         const b = el("button", { type: "button", className: "px-gen-card" }, el("span", { textContent: text }));
@@ -247,7 +267,8 @@
     const btn = $("px-gen-btn" + i);
     if (btn) {
       const g = gens.get(p) || {};
-      btn.textContent = g.list ? "Relancer la génération" : "Générer les descriptions";
+      btn.textContent = g.loading ? "Écriture en cours…" : g.list ? "Relancer la génération" : "Générer les descriptions";
+      btn.disabled = !!g.loading;
     }
   }
 
