@@ -640,7 +640,8 @@
     g.textAlign = "left";
   }
 
-  // Fond vert : texte crème centré (demande du 09/12/2026 : pas de texte calé à gauche), photo en haut si elle est ajoutée.
+  // Fond vert : texte crème ALIGNÉ À GAUCHE (demande du 10/12/2026 : « ne centre pas les textes, mets en ligne pour que ce soit
+  // bien ordonné », comme les anciennes stories ; remplace le « tout centré » du 09/12 pour ce modèle), photo en haut si ajoutée.
   function drawGreen(g, list) {
     const M = 86, photo = state.photo;
     const f = g.createLinearGradient(0, 0, 0, H);
@@ -659,21 +660,20 @@
       d.addColorStop(0, "rgba(18,87,76,0)"); d.addColorStop(1, "#155E52");
       g.fillStyle = d; g.fillRect(0, 460, W, ph - 460);
       g.restore();
-      drawLogo(g, (W - 250) / 2, 90, 250);
+      drawLogo(g, M, 90, 250);
       y0 = ph + 20;
     } else {
       const [rx, ry] = pick(GREEN_RINGS);
       g.strokeStyle = "rgba(237,224,211,.10)"; g.lineWidth = 3;
       for (const r of [260, 195, 130]) { g.beginPath(); g.arc(rx, ry, r, 0, 7); g.stroke(); }
-      drawLogo(g, (W - 340) / 2, 130, 340);
+      drawLogo(g, M, 130, 340);
       y0 = 130 + logoHeight(340, 180) + 50;
     }
     g.fillStyle = SOFT; g.font = "italic 400 44px Geologica";
-    g.textAlign = "center";
-    g.fillText(todayText(), W / 2, y0 + 40);
     g.textAlign = "left";
+    g.fillText(todayText(), M, y0 + 40);
     const top = y0 + 90, bottom = H - 110;
-    const body = menu(g, { x: M, w: W - 2 * M, align: "center", fg: CREAM, soft: SOFT, kick: "rgba(237,224,211,.66)", sep: "rgba(237,224,211,.35)" }, list);
+    const body = menu(g, { x: M, w: W - 2 * M, align: "left", fg: CREAM, soft: SOFT, kick: "rgba(237,224,211,.66)", sep: "rgba(237,224,211,.35)" }, list);
     if (!list.length) { emptyNote(g, top + 120, SOFT); return; }
     const { s, h } = fit(body, bottom - top, 1.4);
     body(s, true, top + Math.max(0, (bottom - top - h) / 2));
