@@ -127,8 +127,8 @@ fichier public `data.generated.js`. Mise en service : exécuter **une seule fois
   « Suggestions » (liste : « + Ajouter une suggestion », ✕ pour en retirer une). Chaque plat : intitulé, description, prix sur place,
   prix à emporter (+ horaire facultatif pour le plat du jour). À l'ouverture, le formulaire montre **ce qui est en ligne** ;
   « Repartir de ce qui est en ligne » efface la saisie. « Publier » écrit la même clé `plat_du_jour` que la rubrique « Plat du jour »
-  (`/api/admin/content`) : intitulé et **les deux prix (sur place ET à emporter) obligatoires pour chaque plat** (demande du
-  09/12/2026 : chaque visuel affiche les deux) ; publier **sans aucune suggestion** est permis (10/12/2026 : l'encadré « Suggestion du jour » de l'accueil RESTE et affiche « Pas de suggestion aujourd'hui » : demande du restaurant, ne pas le faire disparaître ; script.js + lib/aiSeo.js). Le formulaire refuse une adresse e-mail dans un champ : le 10/12/2026 le remplissage automatique de Chrome a publié l'e-mail du compte dans « Horaire » (champs en autocomplete=off),
+  (`/api/admin/content`) : intitulé et **prix sur place obligatoires** ; le prix à emporter peut rester vide pour un plat servi seulement sur place (10/12/2026 :
+  « prix unique sur place », le site affiche « 22 € sur place » et la story une seule encoche) ; publier **sans aucune suggestion** est permis (10/12/2026 : l'encadré « Suggestion du jour » de l'accueil RESTE et affiche « Pas de suggestion aujourd'hui » : demande du restaurant, ne pas le faire disparaître ; script.js + lib/aiSeo.js). Le formulaire refuse une adresse e-mail dans un champ : le 10/12/2026 le remplissage automatique de Chrome a publié l'e-mail du compte dans « Horaire » (champs en autocomplete=off),
   relecture après envoi, puis lecture de l'adresse publique `/api/plat-du-jour?t=…` pour annoncer « la page d'accueil affiche déjà
   le nouveau plat ». Refus une fois si le plat a été modifié ailleurs entre-temps ; « Remettre la version précédente » (navigateur).
 - **La date publiée et affichée est toujours celle du jour** (plus de choix de date). Chaque suggestion garde dans `date` le jour où elle a été

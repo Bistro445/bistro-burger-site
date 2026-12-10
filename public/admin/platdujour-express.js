@@ -78,7 +78,7 @@
     const a = cleanPrice(p.surPlace);
     const b = cleanPrice(p.emporter);
     if (a && b) return a + " € sur place · " + b + " € à emporter";
-    if (a) return a + " €";
+    if (a) return a + " € sur place";
     return b ? b + " € à emporter" : "";
   }
   const badPrice = (p) => ["surPlace", "emporter"].some((k) => p[k].trim() && !cleanPrice(p[k]));
@@ -390,9 +390,9 @@
       const mail = ["titre", "description", "horaire", "surPlace", "emporter"].find((k) => /\S+@\S+\.\S+/.test(p[k] || ""));
       if (mail) return ["Une adresse e-mail s'est glissée dans « " + ({ titre: "Intitulé", description: "Description", horaire: "Horaire", surPlace: "Prix sur place", emporter: "Prix à emporter" })[mail] + " » pour " + name + " (remplissage automatique du navigateur). Effacez-la avant de publier.", "px-f" + i + "-" + mail];
       if (badPrice(p)) return ["Le prix pour " + name + " n'est pas lisible. Écrivez par exemple 17 ou 16,90.", "px-f" + i + "-surPlace"];
-      // Les deux prix sont obligatoires : chaque visuel affiche « Sur place » ET « À emporter » (demande du 09/12/2026).
+      // Le prix sur place est obligatoire ; le prix à emporter peut rester vide pour un plat servi seulement sur place
+      // (demande du 10/12/2026 : « prix unique sur place à 22 euros ») : le site et la story n'affichent alors que « sur place ».
       if (!cleanPrice(p.surPlace)) return ["Il manque le prix sur place pour " + name + ".", "px-f" + i + "-surPlace"];
-      if (!cleanPrice(p.emporter)) return ["Il manque le prix à emporter pour " + name + ".", "px-f" + i + "-emporter"];
     }
     // Aucune suggestion : permis depuis le 10/12/2026 (l'accueil écrit alors « Pas de suggestion aujourd'hui » dans l'encadré).
     return null;
