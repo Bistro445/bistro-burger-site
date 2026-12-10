@@ -141,18 +141,5 @@ window.PlatDescriptions = (() => {
     // Du plus court au plus complet.
     return out.sort((a, b) => a.length - b.length);
   }
-  // Pour les visuels : le plat seul en titre (« Paupiette de porc »), le reste de l'intitulé (« sauce à la soubressade et
-  // polenta crémeuse ») passe dans le paragraphe. rest = "" si l'intitulé ne se découpe pas.
-  function splitTitle(title) {
-    const clean = String(title || "").replace(/\s+/g, " ").trim();
-    const main = split(clean).main;
-    const rest = clean.slice(main.length).replace(/^\s*(?:,|et\b|avec\b|accompagn[ée]e?s? d[e'’]|servie?s? avec)\s*/i, "").trim();
-    return { main: main || clean, rest };
-  }
-  // Le paragraphe redit-il déjà chaque élément de « rest » ? (évite « Sauce à la soubressade… » deux fois)
-  function mentions(text, rest) {
-    const t = plain(text), r = split("x, " + rest);
-    return [r.sauce, ...r.sides].filter(Boolean).every((part) => t.includes(plain(part)));
-  }
-  return { propose, splitTitle, mentions };
+  return { propose };
 })();

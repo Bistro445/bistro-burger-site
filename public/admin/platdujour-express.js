@@ -495,14 +495,9 @@
   const pageOf = (p) => Math.max(0, sections().findIndex((sec) => sec.dishes.includes(p)));
   // Prix dans des encoches (demande du 09/12/2026) : [intitulé, prix]. Un prix vide n'a pas d'encoche (Publier les exige tous deux).
   const priceParts = (p) => [cleanPrice(p.surPlace) && ["SUR PLACE", cleanPrice(p.surPlace) + " €"], cleanPrice(p.emporter) && ["À EMPORTER", cleanPrice(p.emporter) + " €"]].filter(Boolean);
-  // Titre du visuel = le plat seul ; sauce et accompagnements passent dans le paragraphe (demande du 09/12/2026).
-  function storyText(p) {
-    const title = p.titre.trim(), desc = p.description.trim(), PD = window.PlatDescriptions;
-    if (!PD || !PD.splitTitle) return { title, para: desc };
-    const { main, rest } = PD.splitTitle(title);
-    const restSentence = rest && !(desc && PD.mentions(desc, rest)) ? rest.charAt(0).toUpperCase() + rest.slice(1).replace(/[.\s]*$/, ".") : "";
-    return { title: main, para: [restSentence, desc].filter(Boolean).join(" ") };
-  }
+  // Titre du visuel = l'intitulé COMPLET, jamais coupé (« Échine de porc au caramel et son riz basmati » : l'accompagnement fait
+  // partie du plat) ; le paragraphe = la description seule. Demande du 10/12/2026 (remplace le « titre court » du 09/12).
+  const storyText = (p) => ({ title: p.titre.trim(), para: p.description.trim() });
   // Dessine les rubriques à partir de « top » (échelle s) et renvoie la hauteur. Sans « paint », mesure seulement.
   function menu(g, o, list) {
     return (s, paint, top) => {
