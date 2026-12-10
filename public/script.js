@@ -680,18 +680,19 @@
       pdjDescEl.hidden = !plat.description;
     }
     pdjSetText("pdj-price", plat.price);
-    // Pas de suggestion du jour (permis depuis le 10/12/2026) : l'encadré disparaît et le plat du jour prend toute la largeur,
-    // au lieu d'afficher l'exemple écrit dans la page.
-    const sugCard = document.getElementById("sug-card");
-    if (sugCard) {
-      sugCard.style.display = pdjSuggestions.length ? "flex" : "none";
-      const grid = document.getElementById("pdj-grid");
-      if (grid) {
-        if (pdjSuggestions.length) grid.style.removeProperty("grid-template-columns");
-        else grid.style.setProperty("grid-template-columns", "1fr", "important");
-      }
+    // Pas de suggestion du jour (permis depuis le 10/12/2026) : l'encadré reste en place (demande du restaurant) et annonce
+    // simplement qu'il n'y en a pas aujourd'hui, au lieu d'afficher l'exemple écrit dans la page.
+    if (!pdjSuggestions.length) {
+      const sugTitle = document.getElementById("sug-title");
+      if (sugTitle) sugTitle.textContent = "Pas de suggestion aujourd’hui";
+      const sugDesc = document.getElementById("sug-desc");
+      if (sugDesc) { sugDesc.textContent = ""; sugDesc.hidden = true; }
+      const sugPrice = document.getElementById("sug-price");
+      if (sugPrice) sugPrice.textContent = "";
+      const sugNav = document.getElementById("sug-nav");
+      if (sugNav) sugNav.hidden = true;
+      return;
     }
-    if (!pdjSuggestions.length) return;
     renderPdjSuggestion();
     const navEl = document.getElementById("sug-nav");
     if (navEl) navEl.hidden = pdjSuggestions.length <= 1;

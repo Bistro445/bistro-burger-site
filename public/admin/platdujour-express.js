@@ -175,7 +175,7 @@
     "<li>Dans l'app : ajoutez le produit <strong>Instagram</strong>, puis « Configuration de l'API avec la connexion Instagram ».</li>" +
     "<li>Ajoutez le compte <strong>bistroburger_gardanne</strong>, puis cliquez sur <strong>Générer un token</strong> (autorisations : publication de contenu).</li>" +
     "<li>Copiez la clé et collez-la ci-dessous. Ne l'envoyez à personne, ni par message, ni dans une discussion.</li></ol>" +
-    '<label class="px-label" for="px-ig-token">Clé Instagram</label><input class="field" type="password" id="px-ig-token" autocomplete="off" spellcheck="false">' +
+    '<label class="px-label" for="px-ig-token">Clé Instagram</label><input class="field" type="password" id="px-ig-token" autocomplete="new-password" spellcheck="false">' +
     '<button type="button" class="btn-secondary px-btn" id="px-ig-connect">Relier le compte</button></div>' +
     '<button type="button" class="px-link" id="px-ig-disconnect" hidden>Retirer la connexion Instagram</button>' +
     '<div id="px-ig-msg" role="status" hidden></div></details>' +
@@ -255,7 +255,12 @@
   function field(p, i, key, label, opts) {
     const o = opts || {};
     const id = "px-f" + i + "-" + key;
-    const input = el(o.long ? "textarea" : "input", { id, className: "field", value: p[key] });
+    // autocomplete « off » + nom neutre : le 10/12/2026, le remplissage automatique de Chrome a mis l'adresse e-mail du compte
+    // dans « Horaire » (le champ mot de passe de la clé Instagram, plus bas, lui fait croire à un formulaire de connexion).
+    const input = el(o.long ? "textarea" : "input", { id, className: "field", value: p[key], autocomplete: "off", name: "px-" + key + "-" + i });
+    input.setAttribute("autocomplete", "off");
+    input.setAttribute("data-1p-ignore", "");
+    input.setAttribute("data-lpignore", "true");
     if (o.long) input.rows = 3;
     if (o.placeholder) input.placeholder = o.placeholder;
     if (key === "surPlace" || key === "emporter") input.inputMode = "decimal";
@@ -360,12 +365,15 @@
       if (i && !filled(p)) continue;
       const name = i ? "la suggestion " + (p.titre.trim() ? "« " + p.titre.trim() + " »" : i) : "le plat du jour";
       if (!p.titre.trim()) return [i ? "Il manque l'intitulé de la suggestion " + i + "." : "Écrivez le plat du jour.", "px-f" + i + "-titre"];
+      // Une adresse e-mail n'a rien à faire sur l'accueil (remplissage automatique du navigateur, 10/12/2026).
+      const mail = ["titre", "description", "horaire", "surPlace", "emporter"].find((k) => /\S+@\S+\.\S+/.test(p[k] || ""));
+      if (mail) return ["Une adresse e-mail s'est glissée dans « " + ({ titre: "Intitulé", description: "Description", horaire: "Horaire", surPlace: "Prix sur place", emporter: "Prix à emporter" })[mail] + " » pour " + name + " (remplissage automatique du navigateur). Effacez-la avant de publier.", "px-f" + i + "-" + mail];
       if (badPrice(p)) return ["Le prix pour " + name + " n'est pas lisible. Écrivez par exemple 17 ou 16,90.", "px-f" + i + "-surPlace"];
       // Les deux prix sont obligatoires : chaque visuel affiche « Sur place » ET « À emporter » (demande du 09/12/2026).
       if (!cleanPrice(p.surPlace)) return ["Il manque le prix sur place pour " + name + ".", "px-f" + i + "-surPlace"];
       if (!cleanPrice(p.emporter)) return ["Il manque le prix à emporter pour " + name + ".", "px-f" + i + "-emporter"];
     }
-    // Aucune suggestion : permis depuis le 10/12/2026 (l'accueil cache alors l'encadré « Suggestion du jour »).
+    // Aucune suggestion : permis depuis le 10/12/2026 (l'accueil écrit alors « Pas de suggestion aujourd'hui » dans l'encadré).
     return null;
   }
 
