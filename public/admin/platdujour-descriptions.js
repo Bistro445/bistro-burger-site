@@ -99,7 +99,7 @@ window.PlatDescriptions = (() => {
     ["pommes? grenailles?", "f", "", "de petites pommes de terre à la peau fine", true],
     ["potatoes", "f", "", "des quartiers de pommes de terre assaisonnés et dorés", true],
     ["frites", "f", "", "des bâtonnets de pommes de terre frits", true],
-    ["ratatouille", "f", "un mélange de légumes cuits doucement : tomates, courgettes, aubergines et poivrons", ""],
+    ["ratatouille", "f", "un mélange de légumes cuits doucement", ""],
     ["tagliatelles?", "f", "", "des pâtes en longs rubans plats", true],
     ["linguines?", "f", "", "des pâtes longues et légèrement aplaties", true],
     ["trofies?", "f", "", "de petites pâtes courtes et torsadées", true],
@@ -114,7 +114,7 @@ window.PlatDescriptions = (() => {
     ["tapenade", "f", "une préparation à base d'olives", ""],
     ["encre de seiche", "f", "l'encre naturelle de la seiche, qui colore les pâtes en noir", ""],
     ["truffe", "f", "un champignon rare au parfum puissant", ""],
-    ["herbes de provence", "f", "", "un mélange d'herbes séchées comme le thym, le romarin et la sarriette", true],
+    ["herbes de provence", "f", "", "un mélange d'herbes aromatiques séchées", true],
     ["gorgonzola", "m", "un fromage à pâte persillée, doux et crémeux", ""],
     ["roquefort", "m", "un fromage de brebis à pâte persillée", ""],
     ["parmesan", "m", "un fromage à pâte dure, au goût prononcé", ""],
@@ -197,7 +197,11 @@ window.PlatDescriptions = (() => {
   const defOf = (f) => (f.pl ? f.e[3] || "" : f.e[2] || "");
   const article = (f) => (f.pl ? "les " : VOWEL.test(f.slice) && !H_ASPIRE.test(f.slice) ? "l'" : f.e[1] === "f" ? "la " : "le ");
   // « L'échine de porc est un morceau… » / « Les herbes de Provence sont un mélange… »
-  const sentence = (f) => (defOf(f) ? cap(article(f) + lower(f.slice)) + (f.pl ? " sont " : " est ") + defOf(f) + "." : "");
+  // Demande du 10/12/2026 (« les descriptions, faut pas que ce soit trop long », modèle : les anciennes stories, 2 phrases) :
+  // on ne garde que le début de la définition, jusqu'à la 1re virgule (« un morceau prélevé dans le cou du porc »).
+  const shortDef = (f) => defOf(f).split(", ")[0];
+  const sentence = (f) => (defOf(f) ? cap(article(f) + lower(f.slice)) + (f.pl ? " sont " : " est ") + shortDef(f) + "." : "");
+  const MAX = 200;
 
   // Définition du plat principal (cherchée dans le plat seul, pas dans la garniture), ou "".
   function definition(main) {
@@ -289,11 +293,13 @@ window.PlatDescriptions = (() => {
     const phrase = sideWords[v % 3];
     const sidesShort = sides.length ? " " + phrase(sides) + "." : "";
     let sidesFull = sidesShort;
-    if (sides.length === 1 && sideLex[0] && defOf(sideLex[0])) sidesFull = " " + phrase(sides) + ", " + defOf(sideLex[0]) + ".";
+    if (sides.length === 1 && sideLex[0] && defOf(sideLex[0])) sidesFull = " " + phrase(sides) + ", " + shortDef(sideLex[0]) + ".";
     else if (sides.length > 1) sidesFull = sidesShort + sideLex.filter(Boolean).map((f) => " " + sentence(f)).join("");
 
     const medium = platText + sauceText + sidesShort;
-    const complete = platText + sauceText + sauceDefs.map((x) => " " + x).join("") + sidesFull + extras.filter(Boolean).map((x) => " " + x).join("");
+    // Version complète : les définitions en plus (sauce, produits cités) seulement tant que le texte reste court.
+    let complete = platText + sauceText + sidesFull;
+    sauceDefs.concat(extras).filter(Boolean).forEach((x) => { if ((complete + " " + x).length <= MAX) complete += " " + x; });
     const short = sauce || s1
       ? [m + withSauce + (s1 ? ", avec " + s1 : ""), m + (all ? ", avec " + all : ""), m + withSauce + (s1 ? ". En accompagnement : " + s1 : "")][v % 3]
       : platText;
@@ -301,8 +307,9 @@ window.PlatDescriptions = (() => {
     const out = [];
     // Espace insécable avant « : » (jamais en début de ligne, ni dans l'admin ni sur le site).
     [short, medium, complete].map((x) => dot(x).replace(/ :/g, " :")).forEach((x) => { if (x.length > 1 && !out.includes(x) && out.length < 3) out.push(x); });
-    // Du plus court au plus complet.
-    return out.sort((a, b) => a.length - b.length);
+    // Du plus court au plus complet ; rien de plus long que MAX (sauf s'il n'y a rien d'autre).
+    const kept = out.filter((x) => x.length <= MAX + 20);
+    return (kept.length ? kept : out.slice(0, 1)).sort((a, b) => a.length - b.length);
   }
   return { propose };
 })();

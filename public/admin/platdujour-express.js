@@ -482,8 +482,6 @@
     ? pick(["LES SUGGESTIONS", "NOS SUGGESTIONS", "EN SUGGESTION", "LES SUGGESTIONS DU JOUR"])
     : pick(["LA SUGGESTION", "NOTRE SUGGESTION", "EN SUGGESTION", "LA SUGGESTION DU JOUR"]));
   const CARD_RINGS = [[[148, 216, 450], [1080, 775, 370]], [[940, 200, 430], [0, 1560, 400]], [[540, -40, 400], [1080, 1840, 330]], [[0, 980, 420], [1080, 250, 340]]];
-  const ANNOUNCE_RINGS = [[[45, 245, 470], [1080, 1640, 410]], [[1035, 245, 470], [0, 1640, 410]], [[540, -80, 430], [540, 2000, 430]], [[0, 960, 390], [1080, 960, 390]]];
-  const GREEN_RINGS = [[1080 - 130, 300], [1080 - 130, 1700], [130, 1720], [1080 - 40, 1000]];
   function wrap(g, text, max) {
     const lines = [];
     let cur = "";
@@ -523,144 +521,114 @@
   const pageOf = (p) => Math.max(0, sections().findIndex((sec) => sec.dishes.includes(p)));
   // Prix dans des encoches (demande du 09/12/2026) : [intitulé, prix]. Un prix vide n'a pas d'encoche (Publier les exige tous deux).
   const priceParts = (p) => [cleanPrice(p.surPlace) && ["SUR PLACE", cleanPrice(p.surPlace) + " €"], cleanPrice(p.emporter) && ["À EMPORTER", cleanPrice(p.emporter) + " €"]].filter(Boolean);
-  // Titre du visuel = l'intitulé COMPLET, jamais coupé (« Échine de porc au caramel et son riz basmati » : l'accompagnement fait
-  // partie du plat) ; le paragraphe = la description seule. Demande du 10/12/2026 (remplace le « titre court » du 09/12).
-  const storyText = (p) => ({ title: p.titre.trim(), para: p.description.trim() });
-  // Dessine les rubriques à partir de « top » (échelle s) et renvoie la hauteur. Sans « paint », mesure seulement.
-  function menu(g, o, list) {
-    return (s, paint, top) => {
-      let y = top;
-      const X = o.align === "center" ? o.x + o.w / 2 : o.x;
-      const put = (t) => { if (paint) g.fillText(t, X, y); };
-      const lines = (text, font, color, size, first, lead) => {
-        g.font = font; g.fillStyle = color;
-        wrap(g, text, o.w).forEach((l, n) => { y += (n ? lead : first) * s; put(l); });
-        return size;
-      };
-      // Paragraphe : centré sur Carte crème / Annonce (09/12/2026) ; JUSTIFIÉ sur Fond vert (o.justify, demande du 10/12/2026 :
-      // « justifie les textes ») : chaque ligne remplit la largeur, sauf la dernière, calée à gauche.
-      const paragraph = (text, font, color, first, lead) => {
-        g.font = font; g.fillStyle = color;
-        const ls = wrap(g, text, o.w);
-        ls.forEach((l, n) => {
-          y += n ? lead : first;
-          const words = l.split(" ");
-          if (!paint || !o.justify || n === ls.length - 1 || words.length < 2) { put(l); return; }
-          const sizes = words.map((w) => g.measureText(w).width);
-          const space = (o.w - sizes.reduce((a, b) => a + b, 0)) / (words.length - 1);
-          let x = o.x;
-          g.textAlign = "left";
-          words.forEach((w, k) => { g.fillText(w, x, y); x += sizes[k] + space; });
-          g.textAlign = o.align;
-        });
-      };
-      // Prix en encoches : petit intitulé au-dessus, prix en gros ; côte à côte, ou l'une sous l'autre si la place manque.
-      const pills = (list) => {
-        const LS = 24 * s, VS = 50 * s, padX = 34 * s, h = 124 * s, gap = 22 * s;
-        const ink = o.fg === GREEN ? CREAM : GREEN;
-        const widths = list.map(([label, value]) => {
-          g.font = `600 ${LS}px Rubik`;
-          if ("letterSpacing" in g) g.letterSpacing = "2px";
-          const a = g.measureText(label).width;
-          if ("letterSpacing" in g) g.letterSpacing = "0px";
-          g.font = `800 ${VS}px Rubik`;
-          return Math.max(a, g.measureText(value).width) + 2 * padX;
-        });
-        const oneRow = widths.reduce((a, b) => a + b, 0) + gap * (widths.length - 1) <= o.w;
-        const rows = oneRow ? [list.map((x, k) => k)] : list.map((x, k) => [k]);
-        y += 40 * s;
-        rows.forEach((row, r) => {
-          if (r) y += gap;
-          const rowW = row.reduce((a, k) => a + widths[k], 0) + gap * (row.length - 1);
-          let x = o.align === "center" ? o.x + (o.w - rowW) / 2 : o.x;
-          row.forEach((k) => {
-            if (paint) {
-              box(g, x, y, widths[k], h, 22 * s, o.fg);
-              g.textAlign = "center"; g.fillStyle = ink;
-              g.font = `600 ${LS}px Rubik`;
-              if ("letterSpacing" in g) g.letterSpacing = "2px";
-              g.fillText(list[k][0], x + widths[k] / 2, y + 46 * s);
-              if ("letterSpacing" in g) g.letterSpacing = "0px";
-              g.font = `800 ${VS}px Rubik`;
-              g.fillText(list[k][1], x + widths[k] / 2, y + 102 * s);
-              g.textAlign = o.align;
-            }
-            x += widths[k] + gap;
-          });
-          y += h;
-        });
-      };
-      g.textAlign = o.align;
-      list.forEach((sec, k) => {
-        if (k) {
-          y += 52 * s;
-          if (paint) { g.fillStyle = o.sep; g.fillRect(o.align === "center" ? X - 60 : X, y, 120, 4); }
-          y += 22 * s;
-        }
-        y += 30 * s;
-        g.fillStyle = o.kick; g.font = `600 ${32 * s}px Rubik`;
-        if ("letterSpacing" in g) g.letterSpacing = "3px";
-        put(sec.kicker);
-        if ("letterSpacing" in g) g.letterSpacing = "0px";
-        sec.dishes.forEach((p, j) => {
-          // Un seul plat par image : même grande taille pour le plat du jour et pour chaque suggestion.
-          const T = 88, D = 36;
-          const txt = storyText(p);
-          lines(txt.title, `800 ${T * s}px Rubik`, o.fg, T, j ? T * 1.6 : T * 1.3, T * 1.06);
-          if (txt.para) paragraph(txt.para, `400 ${D * s}px Geologica`, o.soft, D * 1.75 * s, D * 1.42 * s);
-          const pr = priceParts(p);
-          if (pr.length) pills(pr);
-          if (!j && sec.big && p.horaire.trim()) lines(p.horaire.trim(), `italic 400 ${30 * s}px Geologica`, o.soft, 30, 30 * 1.6, 30 * 1.4);
-        });
-      });
-      g.textAlign = "left";
-      return y + 14 * s - top;
-    };
-  }
-  // Taille du texte : réduit s'il dépasse « room », sinon agrandi un peu (jusqu'à « grow »).
-  function fit(body, room, grow) {
-    let s = 1;
-    if (body(1, false, 0) > room) while (s > 0.4 && body(s, false, 0) > room) s -= 0.03;
-    else while (s + 0.03 <= grow && body(s + 0.03, false, 0) <= room * 0.92) s += 0.03;
-    return { s, h: body(s, false, 0) };
-  }
+  // L'intitulé est toujours écrit EN ENTIER sur le visuel (demande du 10/12/2026 : « son riz basmati fait partie du plat ») :
+  // splitTitle() ne fait que passer la partie après la 1re virgule en sous-titre.
   function emptyNote(g, y, color) {
     g.textAlign = "center"; g.fillStyle = color; g.font = "400 40px Geologica";
     g.fillText("Remplissez le plat du jour", W / 2, y);
     g.textAlign = "left";
   }
 
-  // Carte crème : logo, carte crème avec les rubriques, date du jour. L'ensemble est centré sur la story.
+  /* Les 3 modèles reproduisent EXACTEMENT les anciennes stories du restaurant (demande du 10/12/2026 : « voici les modèles de
+     visuels que tu dois utiliser, même style exactement ») : Carte crème = story du 4 déc. (Brochette de kefta), Annonce = story
+     du 30 nov. (Couscous 3 viandes), Fond vert = story du 25 nov. (Enchiladas). Mesures relevées sur les captures (591 px de
+     large) puis × 1080/591. Tailles fixes : elles ne grossissent jamais, elles diminuent seulement si le texte ne tient pas.
+     Intitulé : la partie après la 1re virgule passe en sous-titre (« Brochette de kefta d'agneau, sauce tahini ») : rien n'est
+     retiré. Description sur Fond vert : une phrase qui commence par « Servi… » passe à la ligne (comme « Servies avec une salade verte. »). */
+  const splitTitle = (p) => { const parts = p.titre.trim().split(/\s*,\s*/); const title = parts.shift() || ""; return { title, sub: parts.join(", ") }; };
+  const descParas = (p) => p.description.trim().replace(/\s+/g, " ").split(/(?<=[.!?])\s+(?=Servie?s?\s)/).filter(Boolean);
+  const dispoText = (p) => { const h = p.horaire.trim(); return /^dispo/i.test(h) ? h : "Dispo aujourd’hui" + (h ? ", " + h.charAt(0).toLowerCase() + h.slice(1) : ""); };
+  const spaced = (g, px) => { if ("letterSpacing" in g) g.letterSpacing = px + "px"; };
+  // Écrit des lignes l'une sous l'autre ; o.y = ligne de base courante. Les tailles (first, lead) sont multipliées par s.
+  function writer(g, s, paint, y) {
+    const o = { y };
+    o.text = (t, font, color, x, w, align, first, lead) => {
+      g.font = font; g.fillStyle = color; g.textAlign = align;
+      wrap(g, t, w).forEach((l, n) => { o.y += (n ? lead : first) * s; if (paint) g.fillText(l, align === "center" ? x + w / 2 : x, o.y); });
+      g.textAlign = "left";
+    };
+    return o;
+  }
+  // Gros prix (« 16€ ») ; s'il y a aussi un prix à emporter, petit texte à droite : « sur place » / « 14€ à emporter ».
+  function bigPrice(g, p, x, base, size, paint) {
+    const a = cleanPrice(p.surPlace), b = cleanPrice(p.emporter);
+    if (!a && !b) return 0;
+    g.textAlign = "left"; g.font = `800 ${size}px Rubik`;
+    const t = (a || b) + "€", w1 = g.measureText(t).width;
+    if (paint) { g.fillStyle = CREAM; g.fillText(t, x, base); }
+    if (!(a && b)) return w1;
+    const fs = size * 0.31, gap = size * 0.22;
+    g.font = `500 ${fs}px Geologica`;
+    const l1 = "sur place", l2 = b + "€ à emporter", w2 = Math.max(g.measureText(l1).width, g.measureText(l2).width);
+    if (paint) { g.fillStyle = SOFT; g.fillText(l1, x + w1 + gap, base - fs * 1.35); g.fillText(l2, x + w1 + gap, base); }
+    return w1 + gap + w2;
+  }
+  function shrink(height, room) { let s = 1; while (s > 0.5 && height(s) > room) s -= 0.02; return s; }
+
+  // Carte crème = story du 4 décembre : logo centré, carte crème, deux cases de prix vertes, « Dispo aujourd'hui » dessous.
   function drawCard(g, list) {
-    plainGround(g, pick(CARD_RINGS));
-    const x = 71, w = 938, pad = 66, lw = 470, lh = logoHeight(lw, 250);
-    const body = menu(g, { x: x + pad, w: w - 2 * pad, align: "center", fg: GREEN, soft: "#3B6B62", kick: "#3F7D71", sep: "rgba(18,87,76,.28)" }, list);
-    const room = H - 2 * 90 - lh - 70 - 2 * pad - 40 - 86;
-    const { s, h } = list.length ? fit(body, room, 1.35) : { s: 1, h: 120 };
-    const cardH = h + 2 * pad;
-    const top = Math.max(90, (H - (lh + 70 + cardH + 40 + 86)) / 2);
+    plainGround(g, CARD_RINGS[0]);
+    const lw = 559, lh = logoHeight(lw, 296), cx = 69, cw = 942, pad = 64, iw = cw - 2 * pad, X = cx + pad;
+    const sec = list[0], p = sec && sec.dishes[0];
+    const kicker = sec && sec.big ? pick(["LE PLAT DU JOUR EST ARRIVÉ", "AU MENU AUJOURD’HUI", "À L’ARDOISE AUJOURD’HUI", "NOTRE PLAT DU JOUR"])
+      : pick(["LA SUGGESTION DU JOUR", "EN SUGGESTION AUJOURD’HUI", "NOTRE SUGGESTION", "AUSSI AUJOURD’HUI"]);
+    const body = (s, paint, top) => {
+      const o = writer(g, s, paint, top);
+      const { title, sub } = splitTitle(p);
+      g.fillStyle = "#3F7D71"; g.font = `600 ${33 * s}px Rubik`; spaced(g, 3);
+      o.y += 43 * s;
+      if (paint) g.fillText(kicker, X, o.y);
+      spaced(g, 0);
+      o.text(title, `800 ${74 * s}px Rubik`, GREEN, X, iw, "left", 96, 70);
+      if (sub) o.text(sub, `700 ${43 * s}px Rubik`, GREEN, X, iw, "left", 64, 48);
+      if (p.description.trim()) o.text(p.description.trim(), `400 ${33 * s}px Geologica`, GREEN, X, iw, "left", sub ? 78 : 84, 48);
+      const prices = priceParts(p).map(([label, v]) => [label === "SUR PLACE" ? "Sur place" : "À emporter", v.replace(" €", "€")]);
+      if (prices.length) {
+        o.y += (p.description.trim() ? 110 : 80) * s;
+        // Toujours la largeur de deux cases côte à côte (comme la story) ; un prix seul garde une case de cette taille, CENTRÉE
+        // (demande du 10/12/2026 : « centre le prix »).
+        const bh = 148 * s, gap = 24, bw = (iw - gap) / 2;
+        prices.forEach(([label, v], k) => {
+          const x = prices.length === 1 ? X + (iw - bw) / 2 : X + k * (bw + gap);
+          if (!paint) return;
+          box(g, x, o.y, bw, bh, 18, GREEN);
+          g.textAlign = "center"; g.fillStyle = SOFT;
+          g.font = `500 ${26 * s}px Geologica`; g.fillText(label, x + bw / 2, o.y + 46 * s);
+          g.fillStyle = CREAM; g.font = `800 ${64 * s}px Rubik`; g.fillText(v, x + bw / 2, o.y + 112 * s);
+          g.textAlign = "left";
+        });
+        o.y += bh;
+      } else o.y += 20 * s;
+      return o.y - top;
+    };
+    const GAP_LOGO = 115, GAP_PILL = 40, PILL = 84, padT = 51, padB = 56;
+    const s = p ? shrink((k) => body(k, false, 0), H - 180 - lh - GAP_LOGO - GAP_PILL - PILL - padT - padB) : 1;
+    const cardH = (p ? body(s, false, 0) : 120) + padT + padB;
+    const total = lh + GAP_LOGO + cardH + GAP_PILL + PILL;
+    // Sur la story d'origine, l'ensemble est un peu sous le milieu (68 px) : décalage gardé s'il y a la place.
+    const top = Math.max(90, Math.min((H - total) / 2 + 68, H - 90 - total));
     drawLogo(g, (W - lw) / 2, top, lw);
-    const y = top + lh + 70;
-    box(g, x, y, w, cardH, 36, CREAM);
-    if (list.length) body(s, true, y + pad); else emptyNote(g, y + pad + 70, "#3B6B62");
-    const pill = y + cardH + 40, d = "Aujourd’hui, " + todayText().toLowerCase();
-    g.textAlign = "center"; g.font = "600 36px Geologica";
-    const lp = Math.min(W - 140, g.measureText(d).width + 90);
-    g.strokeStyle = "rgba(237,224,211,.7)"; g.lineWidth = 3;
-    g.beginPath(); g.roundRect((W - lp) / 2, pill, lp, 86, 43); g.stroke();
-    g.fillStyle = CREAM; g.fillText(d, W / 2, pill + 56, lp - 60);
+    const y = top + lh + GAP_LOGO;
+    box(g, cx, y, cw, cardH, 29, CREAM);
+    if (p) body(s, true, y + padT); else emptyNote(g, y + padT + 70, "#3B6B62");
+    const py = y + cardH + GAP_PILL, d = p ? dispoText(p) : "Dispo aujourd’hui";
+    g.textAlign = "center"; g.font = "600 36px Rubik";
+    const lp = Math.min(W - 140, g.measureText(d).width + 96);
+    g.strokeStyle = CREAM; g.lineWidth = 3.5;
+    g.beginPath(); g.roundRect((W - lp) / 2, py, lp, PILL, PILL / 2); g.stroke();
+    g.fillStyle = CREAM; g.fillText(d, W / 2, py + 55, lp - 60);
     g.textAlign = "left";
   }
 
-  // Fond vert : texte crème ALIGNÉ À GAUCHE (demande du 10/12/2026 : « ne centre pas les textes, mets en ligne pour que ce soit
-  // bien ordonné », comme les anciennes stories ; remplace le « tout centré » du 09/12 pour ce modèle), photo en haut si ajoutée.
+  // Fond vert = story du 25 novembre (Enchiladas) : logo en haut à gauche, cercles en haut à droite, tout aligné à gauche,
+  // gros prix, « Dispo aujourd'hui » avec une horloge. Photo facultative en haut (le logo passe alors dessus).
   function drawGreen(g, list) {
-    const M = 86, photo = state.photo;
+    const M = 80, TW = W - 2 * M, photo = state.photo;
     const f = g.createLinearGradient(0, 0, 0, H);
-    f.addColorStop(0, "#1a6b5d"); f.addColorStop(0.45, GREEN); f.addColorStop(1, "#0c443b");
+    f.addColorStop(0, "#1d6d5f"); f.addColorStop(0.45, "#155a4e"); f.addColorStop(1, "#0d463d");
     g.fillStyle = f;
     g.fillRect(0, 0, W, H);
-    let y0;
+    let k0;
     if (photo) {
       const ph = 640, r = Math.max(W / photo.width, ph / photo.height), w = photo.width * r, h = photo.height * r;
       g.save(); g.beginPath(); g.rect(0, 0, W, ph); g.clip();
@@ -669,56 +637,110 @@
       d.addColorStop(0, "rgba(8,40,34,.72)"); d.addColorStop(1, "rgba(8,40,34,0)");
       g.fillStyle = d; g.fillRect(0, 0, W, 360);
       d = g.createLinearGradient(0, 460, 0, ph);
-      d.addColorStop(0, "rgba(18,87,76,0)"); d.addColorStop(1, "#155E52");
+      // Fondu vers la couleur exacte du fond à 640 px (dégradé ci-dessus), sans ligne visible.
+      d.addColorStop(0, "rgba(23,95,82,0)"); d.addColorStop(1, "#175f52");
       g.fillStyle = d; g.fillRect(0, 460, W, ph - 460);
       g.restore();
-      drawLogo(g, M, 90, 250);
-      y0 = ph + 20;
+      drawLogo(g, 68, 90, 250);
+      k0 = ph + 60;
     } else {
-      const [rx, ry] = pick(GREEN_RINGS);
-      g.strokeStyle = "rgba(237,224,211,.10)"; g.lineWidth = 3;
-      for (const r of [260, 195, 130]) { g.beginPath(); g.arc(rx, ry, r, 0, 7); g.stroke(); }
-      drawLogo(g, M, 130, 340);
-      y0 = 130 + logoHeight(340, 180) + 50;
+      g.fillStyle = "rgba(237,224,211,.06)"; g.beginPath(); g.arc(937, 294, 128, 0, 7); g.fill();
+      g.strokeStyle = "rgba(237,224,211,.12)"; g.lineWidth = 3;
+      for (const r of [247, 183]) { g.beginPath(); g.arc(937, 294, r, 0, 7); g.stroke(); }
+      drawLogo(g, 68, 170, 380);
+      k0 = 596;
     }
-    g.fillStyle = SOFT; g.font = "italic 400 44px Geologica";
-    g.textAlign = "left";
-    g.fillText(todayText(), M, y0 + 40);
-    const top = y0 + 90, bottom = H - 110;
-    const body = menu(g, { x: M, w: W - 2 * M, align: "left", justify: true, fg: CREAM, soft: SOFT, kick: "rgba(237,224,211,.66)", sep: "rgba(237,224,211,.35)" }, list);
-    if (!list.length) { emptyNote(g, top + 120, SOFT); return; }
-    const { s, h } = fit(body, bottom - top, 1.4);
-    body(s, true, top + Math.max(0, (bottom - top - h) / 2));
+    const sec = list[0], p = sec && sec.dishes[0];
+    if (!p) { emptyNote(g, k0 + 120, SOFT); return; }
+    const kicker = sec.big ? pick(["Notre plat du jour", "Aujourd’hui au Bistro", "À l’ardoise aujourd’hui", "Le plat du jour"])
+      : pick(["Notre suggestion du jour", "En suggestion aujourd’hui", "La suggestion du jour", "Aussi aujourd’hui"]);
+    const body = (s, paint, top) => {
+      const o = writer(g, s, paint, top);
+      const { title, sub } = splitTitle(p);
+      o.text(kicker, `italic 400 ${52 * s}px Geologica`, "rgba(237,224,211,.75)", M, TW, "left", 0, 50);
+      o.text(title, `800 ${92 * s}px Rubik`, CREAM, M, TW, "left", 108, 102);
+      if (sub) o.text(sub, `600 ${44 * s}px Rubik`, CREAM, M, TW, "left", 117, 54);
+      const paras = descParas(p);
+      if (paras.length) {
+        o.y += (sub ? 93 : 90) * s;
+        if (paint) { g.fillStyle = "rgba(237,224,211,.45)"; g.fillRect(M, o.y - 2, 117, 3.5); }
+        paras.forEach((d, k) => o.text(d, `400 ${38 * s}px Geologica`, SOFT, M, TW, "left", k ? 84 : 77, 53));
+      }
+      o.y += 153 * s;
+      if (bigPrice(g, p, M, o.y, 109 * s, paint) === 0) o.y -= 100 * s;
+      // « Dispo aujourd'hui » avec une petite horloge.
+      const pt = o.y + 82 * s, ph = 79 * s, d = dispoText(p);
+      g.font = `600 ${38 * s}px Rubik`;
+      const pw = Math.min(TW, 78 * s + g.measureText(d).width + 46 * s);
+      if (paint) {
+        g.strokeStyle = "rgba(237,224,211,.75)"; g.lineWidth = 3;
+        g.beginPath(); g.roundRect(M - 4, pt, pw, ph, ph / 2); g.stroke();
+        const cx = M - 4 + 44 * s, cy = pt + ph / 2, r = 12 * s;
+        g.strokeStyle = CREAM; g.lineWidth = 2.5;
+        g.beginPath(); g.arc(cx, cy, r, 0, 7); g.stroke();
+        g.beginPath(); g.moveTo(cx, cy - r * 0.6); g.lineTo(cx, cy); g.lineTo(cx + r * 0.45, cy + r * 0.3); g.stroke();
+        g.fillStyle = CREAM; g.textAlign = "left"; g.font = `600 ${38 * s}px Rubik`;
+        g.fillText(d, M - 4 + 78 * s, pt + ph / 2 + 12 * s, pw - 110 * s);
+      }
+      return pt + ph - top;
+    };
+    const s = shrink((k) => body(k, false, 0), H - 110 - k0);
+    body(s, true, k0);
   }
 
-  // Annonce : tout est centré, avec la date du jour et une phrase d'accroche.
+  // Annonce = story du 30 novembre (Couscous 3 viandes) : tout centré, date dans une encoche crème, phrase d'accroche,
+  // grand intitulé, trait, description, gros prix et « Réservation conseillée » côte à côte.
   function drawAnnounce(g, list) {
-    plainGround(g, pick(ANNOUNCE_RINGS));
-    const lw = 300, lh = logoHeight(lw, 170), d = todayText().toUpperCase();
-    const body = menu(g, { x: 95, w: W - 190, align: "center", fg: CREAM, soft: SOFT, kick: "rgba(237,224,211,.66)", sep: "rgba(237,224,211,.45)" }, list);
-    const fixed = lh + 40 + 84 + 50 + 34 + 60 + 60 + 86;
-    const { s, h } = list.length ? fit(body, H - 2 * 90 - fixed, 1.3) : { s: 1, h: 120 };
-    let y = Math.max(90, (H - fixed - h) / 2);
-    drawLogo(g, (W - lw) / 2, y, lw);
-    y += lh + 40;
-    g.font = "700 38px Rubik";
-    const ld = g.measureText(d).width + 90;
-    box(g, (W - ld) / 2, y, ld, 84, 42, CREAM);
-    g.textAlign = "center";
-    g.fillStyle = GREEN; g.fillText(d, W / 2, y + 56);
-    y += 84 + 50 + 34;
-    g.fillStyle = SOFT; g.font = "400 46px Geologica";
+    plainGround(g, [[150, 240, 450], [1090, 1690, 470]]);
+    const lw = 331, lh = logoHeight(lw, 175), sec = list[0], p = sec && sec.dishes[0];
+    const head = lh + 57 + 80 + 103;
+    const body = (s, paint, top) => {
+      const o = writer(g, s, paint, top);
+      const { title, sub } = splitTitle(p);
+      o.text(title, `800 ${140 * s}px Rubik`, CREAM, 60, W - 120, "center", 153, 140);
+      if (sub) o.text(sub, `800 ${104 * s}px Rubik`, CREAM, 60, W - 120, "center", 116, 106);
+      const paras = p.description.trim() ? [p.description.trim()] : [];
+      if (paras.length) {
+        o.y += (sub ? 60 : 70) * s;
+        if (paint) { g.fillStyle = CREAM; g.fillRect(W / 2 - 68, o.y - 2, 137, 4.5); }
+        paras.forEach((d, k) => o.text(d, `400 ${44 * s}px Geologica`, CREAM, 130, W - 260, "center", k ? 93 : 88, 62));
+      }
+      // Gros prix + encadré « Réservation conseillée » (sous le prix s'il n'y a pas la place à côté).
+      const rowT = o.y + (paras.length ? 163 : 120) * s, rh = 141 * s;
+      const RF = `600 ${40 * s}px Rubik`;
+      g.font = RF;
+      const pw = g.measureText("Réservation").width + 86 * s;
+      const prW = bigPrice(g, p, 0, 0, 136 * s, false), gap = 44 * s;
+      const side = prW + gap + pw <= W - 160;
+      const rowW = side ? prW + gap + pw : Math.max(prW, pw);
+      const px = side ? (W - rowW) / 2 : (W - prW) / 2;
+      if (prW) bigPrice(g, p, px, rowT + 118 * s, 136 * s, paint);
+      const bx = side ? px + prW + gap : (W - pw) / 2, by = side || !prW ? rowT : rowT + rh + 30 * s;
+      if (paint) {
+        g.strokeStyle = CREAM; g.lineWidth = 4;
+        g.beginPath(); g.roundRect(bx, by, pw, rh, 47 * s); g.stroke();
+        g.fillStyle = CREAM; g.textAlign = "center"; g.font = RF;
+        g.fillText("Réservation", bx + pw / 2, by + 58 * s);
+        g.fillText("conseillée", bx + pw / 2, by + 106 * s);
+        g.textAlign = "left";
+      }
+      return by + rh - top;
+    };
+    const s = p ? shrink((k) => body(k, false, 0), H - 180 - head) : 1;
+    const total = head + (p ? body(s, false, 0) : 200);
+    const top = Math.max(90, Math.min((H - total) / 2 - 36, H - 90 - total));
+    drawLogo(g, (W - lw) / 2, top, lw);
+    let y = top + lh + 57;
+    const d = todayText().toUpperCase();
+    g.font = "700 42px Rubik";
+    const ld = g.measureText(d).width + 92;
+    box(g, (W - ld) / 2, y, ld, 80, 40, CREAM);
+    g.textAlign = "center"; g.fillStyle = GREEN; g.fillText(d, W / 2, y + 55);
+    y += 80 + 103;
+    g.fillStyle = CREAM; g.font = "400 46px Geologica";
     g.fillText($("px-phrase").value.trim() || autoPhrase(), W / 2, y);
-    y += 60;
-    if (list.length) body(s, true, y); else emptyNote(g, y + 80, SOFT);
-    y += h + 60;
-    g.textAlign = "center";
-    g.font = "600 38px Rubik";
-    const lr = g.measureText("Réservation conseillée").width + 90;
-    g.strokeStyle = CREAM; g.lineWidth = 4;
-    g.beginPath(); g.roundRect((W - lr) / 2, y, lr, 86, 43); g.stroke();
-    g.fillStyle = CREAM; g.fillText("Réservation conseillée", W / 2, y + 56);
     g.textAlign = "left";
+    if (p) body(s, true, y); else emptyNote(g, y + 120, SOFT);
   }
 
   // L'image est préparée après chaque dessin : le partage du téléphone exige une réponse immédiate au clic.

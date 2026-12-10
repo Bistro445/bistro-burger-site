@@ -160,7 +160,13 @@ fichier public `data.generated.js`. Mise en service : exécuter **une seule fois
   partie du plat », remplace le titre court du 09/12) ; dessous, la **description seule** en paragraphe (**centré** sur Carte crème et Annonce ; **aligné à gauche** sur Fond vert, logo et date compris :
   demande du 10/12/2026, « ne centre pas les textes, mets en ligne », format des suggestions ; sur Fond vert la DESCRIPTION est justifiée (10/12/2026, `o.justify` de `menu()`), les titres non : `storyText()`) ; les prix dans **deux encoches** « SUR PLACE / À EMPORTER » (`pills()`). Dans une image, un prix vide (sur place ou à emporter), une description
   ou un horaire vides ne sont pas dessinés et le texte se resserre / s'agrandit (`menu()` + `fit()`). 3 modèles (Carte crème, Fond vert
-  avec photo facultative, Annonce). « Enregistrer les images » les télécharge toutes ; Instagram reçoit une story par image.
+  avec photo facultative, Annonce). **Depuis le 10/12/2026, chaque modèle copie EXACTEMENT une ancienne story du restaurant** (demande :
+  « même style exactement ») : Carte crème = story du 4 déc. (Brochette de kefta : carte crème, 2 cases de prix vertes, « Dispo aujourd'hui »),
+  Annonce = story du 30 nov. (Couscous 3 viandes : date en encoche, accroche, gros prix + « Réservation conseillée »), Fond vert = story
+  du 25 nov. (Enchiladas : aligné à gauche, gros prix, « Dispo aujourd'hui » avec horloge). Tailles fixes (réduites seulement si le texte
+  ne tient pas). La partie de l'intitulé après la 1re virgule s'affiche en sous-titre (rien n'est retiré). Ce qui est écrit plus haut sur
+  l'alignement, la justification et les « encoches SUR PLACE / À EMPORTER » est remplacé par ces modèles. Descriptions : courtes
+  (2 phrases, ~200 caractères au plus, comme ces stories). « Enregistrer les images » les télécharge toutes ; Instagram reçoit une story par image.
 - « Régénérer la story » : 4 présentations par modèle (décor + intitulés de rubrique : `pick()` / `state.variant`), jamais le texte des plats.
   « Demander une modification » : petite discussion SANS IA (`runCommand` : prix, nom, description donnée clairement (« description : … »),
   « génère les descriptions », horaire, accroche, modèle, photo, « décale », « suggestion 1 », « annule », « aide »).
