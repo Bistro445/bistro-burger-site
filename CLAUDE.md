@@ -151,23 +151,34 @@ fichier public `data.generated.js`. Mise en service : exécuter **une seule fois
   « nous vous proposons », « Bon à savoir : », « Laissez-vous tenter par »…).
   **Choix du restaurant le 09/12/2026 : gratuit, pas de clé payante** (une version par Claude via le serveur a été en ligne quelques
   heures puis retirée). **Aucune formule passe-partout** (« plat généreux », « savoureux », « gourmand », « plein de saveurs »,
-  « à partager en famille »… retirées à la demande du restaurant le 09/12/2026). Pour enrichir : ajouter des lignes dans DISHES
-  (ce qu'est le plat par définition) et DEFS (ce qu'est un produit, pour « Bon à savoir »). Plat inconnu : aucune phrase ajoutée.
+  « à partager en famille »… retirées à la demande du restaurant le 09/12/2026). Pour enrichir : ajouter des lignes dans LEX
+  (un morceau, un produit, un accompagnement) ou DISHES (ce qu'est un plat entier) ; les définitions sont coupées à la 1re virgule pour rester courtes. Plat inconnu : aucune phrase ajoutée.
   Règle du site : rien d'inventé (ni origine, ni « fait maison », ni allergène, ni ingrédient non écrit).
 - Story : **une image par plat** : le plat du jour, puis chaque suggestion à part (demande répétée du restaurant le 09/12/2026 :
   jamais deux plats sur le même visuel ; onglets « Image : Plat du jour / Suggestion 1 / Suggestion 2… »). Un plat sans intitulé
-  n'a pas d'image. Mise en page d'un plat : en gros **l'intitulé COMPLET, jamais coupé** (demande du 10/12/2026 : « son riz basmati fait
-  partie du plat », remplace le titre court du 09/12) ; dessous, la **description seule** en paragraphe (**centré** sur Carte crème et Annonce ; **aligné à gauche** sur Fond vert, logo et date compris :
-  demande du 10/12/2026, « ne centre pas les textes, mets en ligne », format des suggestions ; sur Fond vert la DESCRIPTION est justifiée (10/12/2026, `o.justify` de `menu()`), les titres non : `storyText()`) ; les prix dans **deux encoches** « SUR PLACE / À EMPORTER » (`pills()`). Dans une image, un prix vide (sur place ou à emporter), une description
-  ou un horaire vides ne sont pas dessinés et le texte se resserre / s'agrandit (`menu()` + `fit()`). 3 modèles (Carte crème, Fond vert
-  avec photo facultative, Annonce). **Depuis le 10/12/2026, chaque modèle copie EXACTEMENT une ancienne story du restaurant** (demande :
-  « même style exactement ») : Carte crème = story du 4 déc. (Brochette de kefta : carte crème, 2 cases de prix vertes, « Dispo aujourd'hui »),
-  Annonce = story du 30 nov. (Couscous 3 viandes : date en encoche, accroche, gros prix + « Réservation conseillée »), Fond vert = story
-  du 25 nov. (Enchiladas : aligné à gauche, gros prix, « Dispo aujourd'hui » avec horloge). Tailles fixes (réduites seulement si le texte
-  ne tient pas). La partie de l'intitulé après la 1re virgule s'affiche en sous-titre (rien n'est retiré). Ce qui est écrit plus haut sur
-  l'alignement, la justification et les « encoches SUR PLACE / À EMPORTER » est remplacé par ces modèles. Descriptions : courtes
-  (2 phrases, ~200 caractères au plus, comme ces stories). « Enregistrer les images » les télécharge toutes ; Instagram reçoit une story par image.
-- « Régénérer la story » : 4 présentations par modèle (décor + intitulés de rubrique : `pick()` / `state.variant`), jamais le texte des plats.
+  n'a pas d'image. « Enregistrer les images » les télécharge toutes ; Instagram reçoit une story par image.
+- **Design des stories (règle du 10/12/2026 : « voici les modèles de visuels que tu dois utiliser, même style exactement »)** : les
+  3 modèles reproduisent 3 anciennes stories du restaurant, tailles et placements relevés sur les captures (591 px de large × 1080/591).
+  Ne pas réinventer de mise en page ; ne pas changer les tailles sans demande.
+  - **Carte crème** (« style beige », drawCard) = story du 4 déc. « Brochette de kefta d'agneau / sauce tahini » : logo centré (559 px),
+    carte crème, rubrique « LE PLAT DU JOUR EST ARRIVÉ » (suggestion : « LA SUGGESTION DU JOUR »), intitulé Rubik 800 74 px vert,
+    description Geologica 33 px alignée à gauche, 2 cases de prix vertes « Sur place / À emporter » (un prix seul : une case centrée,
+    demande du 10/12), pastille « Dispo aujourd'hui » sous la carte. Modèle préféré du restaurant pour le plat du jour.
+  - **Fond vert** (drawGreen) = story du 25 nov. « Enchiladas aux deux viandes » : logo en haut à gauche, cercles en haut à droite,
+    « Notre plat du jour » en italique, intitulé 92 px, sous-titre, trait, description (une phrase « Servi… » passe à la ligne),
+    gros prix « 16€ », pastille « Dispo aujourd'hui » avec horloge ; tout aligné à gauche, pas de date. Photo facultative en haut
+    (le logo passe dessus). Utilisé pour les suggestions avec photo.
+  - **Annonce** (drawAnnounce) = story du 30 nov. « Couscous / 3 viandes » : tout centré, logo, date du jour en encoche crème, phrase
+    d'accroche (champ « Phrase d'annonce »), intitulé 140 px, sous-titre 104 px, trait, description, gros prix + « Réservation conseillée ».
+  - Commun : **l'intitulé est toujours écrit en entier** (demande du 10/12 : « son riz basmati fait partie du plat ») ; la partie après
+    la 1re virgule passe en sous-titre plus petit (splitTitle). Prix sans espace (« 16€ ») ; avec deux prix sur Fond vert/Annonce :
+    gros prix sur place + « sur place / 14€ à emporter » en petit (igPrice). Le champ « Horaire » s'ajoute après « Dispo aujourd'hui »
+    (dispoText) : ne jamais écrire « jusqu'à 14h » si l'horaire est vide. Tailles fixes, réduites seulement si le texte ne tient pas
+    (shrink). Un texte sous les onglets décrit le modèle choisi (MODEL_NOTES).
+  - Descriptions des stories : **courtes** (« faut pas que ce soit trop long », 10/12/2026) : 2 phrases, ~200 caractères, comme les
+    stories modèles. Pas encore possible : mots en gras dans la description (story du Couscous).
+- « Régénérer la story » : 4 intitulés de rubrique par modèle (pick() / state.variant, le 1er = celui de la story d'origine) ;
+  jamais la mise en page ni le texte des plats.
   « Demander une modification » : petite discussion SANS IA (`runCommand` : prix, nom, description donnée clairement (« description : … »),
   « génère les descriptions », horaire, accroche, modèle, photo, « décale », « suggestion 1 », « annule », « aide »).
   Une consigne n'est jamais recopiée comme description. Rien n'est publié avant « Publier ».

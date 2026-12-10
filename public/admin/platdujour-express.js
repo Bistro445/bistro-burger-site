@@ -182,6 +182,7 @@
     "</section></div>" +
     '<aside class="px-result" id="px-result"><section><h2>La story</h2>' +
     '<div class="px-tabs" id="px-models" role="group" aria-label="Modèle de story"></div>' +
+    '<p class="dashboard-note" id="px-model-note"></p>' +
     '<div class="px-tabs" id="px-tabs" role="group" aria-label="Image affichée" hidden></div>' +
     '<div id="px-phrase-zone" hidden><label class="px-label" for="px-phrase">Phrase d\'annonce (facultatif)</label><input class="field" id="px-phrase" maxlength="34"></div>' +
     '<canvas id="px-story" width="1080" height="1920" role="img" aria-label="Visuel de story du plat sélectionné"></canvas>' +
@@ -291,7 +292,9 @@
       if (key === "titre" && !i) $("px-move").disabled = !p.titre.trim();
       refresh();
     });
-    return el("div", {}, el("label", { htmlFor: id, className: "px-label", textContent: label }), input);
+    const wrapBox = el("div", {}, el("label", { htmlFor: id, className: "px-label", textContent: label }), input);
+    if (o.hint) wrapBox.append(el("p", { className: "dashboard-note", textContent: o.hint }));
+    return wrapBox;
   }
   function dishEditor(p, i) {
     const head = el("div", { className: "px-dish-head" });
@@ -311,15 +314,18 @@
     const gen = el("button", { type: "button", className: "btn-secondary px-btn", id: "px-gen-btn" + i, textContent: gens.get(p) && gens.get(p).list ? "Relancer la génération" : "Générer les descriptions" });
     gen.addEventListener("click", () => generate(p));
     const box = el("div", { className: "px-dish" + (i ? " is-sug" : "") }, head,
-      field(p, i, "titre", "Intitulé", { placeholder: i ? "Ex. : Brochette d'agneau, gratin dauphinois" : "Ex. : Blanquette de veau, riz et carottes" }),
-      field(p, i, "description", "Description", { long: true, placeholder: "Cliquez sur « Générer les descriptions » ou écrivez-la vous-même" }),
+      field(p, i, "titre", "Intitulé", { placeholder: i ? "Ex. : Côtelettes d'agneau marinées aux herbes" : "Ex. : Brochette de kefta d'agneau, sauce tahini",
+        hint: "Sur la story, ce qui suit la 1re virgule s'écrit en plus petit dessous (ex. : « Brochette de kefta d'agneau, sauce tahini »)." }),
+      field(p, i, "description", "Description", { long: true, placeholder: "Cliquez sur « Générer les descriptions » ou écrivez-la vous-même",
+        hint: "Courte : 2 phrases, comme sur les anciennes stories. Sur Fond vert, une phrase qui commence par « Servi… » passe à la ligne." }),
       gen, genZone(p, i),
       el("div", { className: "px-prices", id: "px-prices" + i },
         field(p, i, "surPlace", "Prix sur place (€)", { placeholder: "16" }),
         field(p, i, "emporter", "Prix à emporter (€)", { placeholder: "Ex. : 15" })),
       el("p", { className: "px-warn", id: "px-price-warn" + i, hidden: true }));
     if (!i) {
-      box.append(field(p, i, "horaire", "Horaire (facultatif)", { placeholder: "Ex. : Servi de 12h à 14h" }));
+      box.append(field(p, i, "horaire", "Horaire (facultatif)", { placeholder: "Ex. : jusqu'à 14h",
+        hint: "Sur la story, il s'ajoute après « Dispo aujourd'hui » (ex. : « Dispo aujourd'hui, jusqu'à 14h »). Vide : « Dispo aujourd'hui » seul." }));
       const move = el("button", { type: "button", className: "btn-secondary px-btn", id: "px-move", textContent: "Décaler en suggestion ↓", disabled: !p.titre.trim() });
       move.addEventListener("click", moveToSuggestions);
       box.append(move, el("p", { className: "dashboard-note px-move-note", textContent: "Le plat passe dans les suggestions et la case se vide pour le nouveau plat du jour." }));
@@ -431,6 +437,7 @@
       renderTabs();
       draw();
     })));
+    $("px-model-note").textContent = MODEL_NOTES[state.model] || "";
     $("px-phrase-zone").hidden = state.model !== "annonce";
     $("px-phrase").placeholder = autoPhrase();
   }
@@ -460,6 +467,12 @@
   /* ---------- Story : une image pour le plat du jour, une autre pour toutes les suggestions ---------- */
   const W = 1080, H = 1920, CREAM = "#EDE0D3", SOFT = "rgba(237,224,211,.82)", GREEN = "#12574C";
   const MODELS = { carte: "Carte crème", vert: "Fond vert", annonce: "Annonce" };
+  // Chaque modèle reprend exactement une ancienne story du restaurant (demande du 10/12/2026). Texte affiché sous les onglets.
+  const MODEL_NOTES = {
+    carte: "Style beige, comme la story « Brochette de kefta » du 4 décembre : logo centré, carte crème, prix dans des cases vertes (un prix seul : case centrée), « Dispo aujourd’hui » dessous.",
+    vert: "Comme la story « Enchiladas » du 25 novembre : logo en haut à gauche, textes alignés à gauche, gros prix, « Dispo aujourd’hui » avec une horloge. Photo du plat possible en haut.",
+    annonce: "Comme la story « Couscous 3 viandes » du 30 novembre : tout centré, date du jour, phrase d’accroche, gros prix et « Réservation conseillée ».",
+  };
   const logo = new Image();
   let ready = null;
   function assetsReady() {
@@ -472,7 +485,8 @@
     }
     return ready;
   }
-  // « Régénérer » : 4 présentations par modèle (décor et intitulés de rubrique). Le texte des plats ne change jamais.
+  // « Régénérer » : 4 intitulés de rubrique par modèle (« LE PLAT DU JOUR EST ARRIVÉ », « AU MENU AUJOURD'HUI »…), le 1er étant
+  // celui de la story d'origine. La mise en page et le texte des plats ne changent jamais.
   const VARIANTS = 4;
   const pick = (list) => list[(state.variant || 0) % list.length];
   const todayText = () => dateFr(today());
@@ -519,7 +533,7 @@
     return out;
   }
   const pageOf = (p) => Math.max(0, sections().findIndex((sec) => sec.dishes.includes(p)));
-  // Prix dans des encoches (demande du 09/12/2026) : [intitulé, prix]. Un prix vide n'a pas d'encoche (Publier les exige tous deux).
+  // Prix du plat : [intitulé, prix]. Un prix vide n'est pas dessiné (seul le prix sur place est obligatoire pour publier).
   const priceParts = (p) => [cleanPrice(p.surPlace) && ["SUR PLACE", cleanPrice(p.surPlace) + " €"], cleanPrice(p.emporter) && ["À EMPORTER", cleanPrice(p.emporter) + " €"]].filter(Boolean);
   // L'intitulé est toujours écrit EN ENTIER sur le visuel (demande du 10/12/2026 : « son riz basmati fait partie du plat ») :
   // splitTitle() ne fait que passer la partie après la 1re virgule en sous-titre.
