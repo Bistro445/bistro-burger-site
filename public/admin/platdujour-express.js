@@ -174,7 +174,7 @@
     "<li>Sur <strong>business.facebook.com</strong> → Paramètres → <strong>Utilisateur(ice)s système</strong> → « StoriesSite » (accès Contenu à la page et au compte Instagram, app « Bistro Burger Stories »).</li>" +
     "<li>Cliquez sur <strong>Générer un token</strong> : app « Bistro Burger Stories », expiration <strong>Jamais</strong>, autorisations <strong>instagram_basic, instagram_content_publish, pages_show_list, pages_read_engagement, business_management</strong>.</li>" +
     "<li>Copiez la clé et collez-la ci-dessous. Ne l'envoyez à personne, ni par message, ni dans une discussion.</li></ol>" +
-    '<label class="px-label" for="px-ig-token">Clé Instagram</label><input class="field" type="password" id="px-ig-token" autocomplete="new-password" spellcheck="false">' +
+    '<label class="px-label" for="px-ig-token">Clé Instagram</label><textarea class="field" id="px-ig-token" rows="3" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore placeholder="Collez ici la clé copiée chez Meta (elle commence par EAA)"></textarea>' +
     '<button type="button" class="btn-secondary px-btn" id="px-ig-connect">Relier le compte</button></div>' +
     '<button type="button" class="px-link" id="px-ig-disconnect" hidden>Retirer la connexion Instagram</button>' +
     '<div id="px-ig-msg" role="status" hidden></div></details>' +
@@ -808,8 +808,13 @@
         : ig.unavailable || "Pas encore relié. À faire une seule fois :";
   }
   async function connectIg() {
-    const token = $("px-ig-token").value.trim();
+    // Une clé de Meta n'a ni espace ni retour à la ligne : on retire ceux ajoutés par le copier-coller.
+    const token = $("px-ig-token").value.replace(/\s+/g, "");
     if (!token) { say("px-ig-msg", "Collez d'abord la clé donnée par Meta.", "error"); return; }
+    if (!/^(EAA|IG)/.test(token)) {
+      say("px-ig-msg", "Ce qui est collé ne ressemble pas à une clé de Meta (elle commence par « EAA » et fait environ 200 caractères ; ici : " + token.length + " caractères). Recopiez-la avec le bouton « Copier » chez Meta.", "error");
+      return;
+    }
     $("px-ig-connect").disabled = true;
     say("px-ig-msg", "Vérification auprès d'Instagram…");
     try {
