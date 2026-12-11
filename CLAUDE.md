@@ -193,6 +193,10 @@ fichier public `data.generated.js`. Mise en service : exécuter **une seule fois
   `FINISHED`, publie. Clé Meta collée une fois dans l'admin (encadré « Instagram » en bas de la rubrique), rangée dans la
   table Supabase `instagram_connexion` (scripts/instagram.sql, fermée au public) : **jamais dans le code, site_content ni le chat**.
   Valable 60 jours, renouvelée par le serveur (chaque jour s'il tourne) ; si elle expire, en générer une nouvelle chez Meta.
+  **Depuis le 11/12/2026** : Meta ne propose plus la connexion Instagram aux nouvelles apps. Le serveur accepte aussi une clé
+  d'**utilisateur système** de Meta Business Suite (commence par `EAA`, graph.facebook.com, n'expire pas, pas de renouvellement) :
+  app « Bistro Burger Stories » (portefeuille business bistroburger_gardanne), utilisateur système « StoriesSite » avec accès
+  Contenu à la page « Bistro Burger Gardanne » et au compte Instagram ; le compte Instagram est trouvé via `/me/accounts`.
 - `/admin/#express` ouvre la rubrique ; `/admin/#express=<base64url de {plats, date, questions}>` l'ouvre préremplie (page
   Claude privée qui rédige le texte). Un lien ne publie jamais : il faut être connecté et cliquer sur « Publier ».
 

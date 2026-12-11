@@ -171,9 +171,8 @@
     '<details class="px-details" id="px-ig-setup"><summary>Instagram : publication automatique des stories</summary>' +
     '<p class="dashboard-note" id="px-ig-state"></p>' +
     '<div id="px-ig-form"><ol class="px-steps">' +
-    "<li>Sur <strong>developers.facebook.com</strong>, connectez-vous avec le compte qui gère Instagram, puis « Mes apps » → « Créer une app » → type <strong>Entreprise</strong>.</li>" +
-    "<li>Dans l'app : ajoutez le produit <strong>Instagram</strong>, puis « Configuration de l'API avec la connexion Instagram ».</li>" +
-    "<li>Ajoutez le compte <strong>bistroburger_gardanne</strong>, puis cliquez sur <strong>Générer un token</strong> (autorisations : publication de contenu).</li>" +
+    "<li>Sur <strong>business.facebook.com</strong> → Paramètres → <strong>Utilisateur(ice)s système</strong> → « StoriesSite » (accès Contenu à la page et au compte Instagram, app « Bistro Burger Stories »).</li>" +
+    "<li>Cliquez sur <strong>Générer un token</strong> : app « Bistro Burger Stories », expiration <strong>Jamais</strong>, autorisations <strong>instagram_basic, instagram_content_publish, pages_show_list, pages_read_engagement, business_management</strong>.</li>" +
     "<li>Copiez la clé et collez-la ci-dessous. Ne l'envoyez à personne, ni par message, ni dans une discussion.</li></ol>" +
     '<label class="px-label" for="px-ig-token">Clé Instagram</label><input class="field" type="password" id="px-ig-token" autocomplete="new-password" spellcheck="false">' +
     '<button type="button" class="btn-secondary px-btn" id="px-ig-connect">Relier le compte</button></div>' +
