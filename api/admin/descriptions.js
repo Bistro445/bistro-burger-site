@@ -251,6 +251,7 @@ async function askMistral(key, userMsg) {
     if (r.status === 429) throw new Fail("Le quota gratuit de Mistral est atteint pour le moment. Réessayez dans une minute.", "quota");
     if (r.status === 404) throw new Fail("Le modèle « " + MISTRAL_MODEL + " » n'est pas disponible pour cette clé Mistral.");
     if (r.status >= 500) throw new Fail("Le service Mistral est momentanément indisponible. Réessayez dans une minute.");
+    if (r.status === 402) throw new Fail("Mistral : la formule gratuite « Experiment » n'est pas activée sur le compte. Activez-la sur console.mistral.ai (Admin, Abonnement).", "bad_key");
     if (r.status === 403) throw new Fail("Le compte Mistral n'a pas le droit d'utiliser ce service (code 403). Vérifiez la formule « Experiment » sur console.mistral.ai.", "bad_key");
     throw new Fail("Mistral n'a pas pu écrire les descriptions (code " + r.status + (msg ? " : " + String(msg).slice(0, 120) : "") + ").");
   }
