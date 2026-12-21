@@ -238,7 +238,12 @@ async function askMistral(key, userMsg) {
     temperature: 0.4,
     max_tokens: 800,
   };
-  const { r, data } = await post("https://api.mistral.ai/v1/chat/completions", { authorization: "Bearer " + key }, payload, 30000);
+  let { r, data } = await post("https://api.mistral.ai/v1/chat/completions", { authorization: "Bearer " + key }, payload, 30000);
+  // Format JSON imposé refusé : nouvel essai sans ce réglage (le JSON est de toute façon demandé dans la consigne).
+  if (r.status === 400 || r.status === 422) {
+    delete payload.response_format;
+    ({ r, data } = await post("https://api.mistral.ai/v1/chat/completions", { authorization: "Bearer " + key }, payload, 30000));
+  }
   if (!r.ok) {
     const msg = (data && (data.message || (data.error && data.error.message))) || "";
     console.error("[descriptions] Mistral a répondu " + r.status + " : " + JSON.stringify(msg).slice(0, 300));
@@ -246,7 +251,8 @@ async function askMistral(key, userMsg) {
     if (r.status === 429) throw new Fail("Le quota gratuit de Mistral est atteint pour le moment. Réessayez dans une minute.", "quota");
     if (r.status === 404) throw new Fail("Le modèle « " + MISTRAL_MODEL + " » n'est pas disponible pour cette clé Mistral.");
     if (r.status >= 500) throw new Fail("Le service Mistral est momentanément indisponible. Réessayez dans une minute.");
-    throw new Fail("Mistral n'a pas pu écrire les descriptions.");
+    if (r.status === 403) throw new Fail("Le compte Mistral n'a pas le droit d'utiliser ce service (code 403). Vérifiez la formule « Experiment » sur console.mistral.ai.", "bad_key");
+    throw new Fail("Mistral n'a pas pu écrire les descriptions (code " + r.status + (msg ? " : " + String(msg).slice(0, 120) : "") + ").");
   }
   const text = (((data && data.choices && data.choices[0] && data.choices[0].message) || {}).content) || "";
   if (!text) throw new Fail("Mistral n'a pas pu écrire les descriptions.");
