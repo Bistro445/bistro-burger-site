@@ -189,6 +189,7 @@
     '<div id="px-wa-zone" hidden><h3>Message WhatsApp</h3><label class="px-label" for="px-wa">Message de cette image (modifiable)</label>' +
     '<textarea class="field" id="px-wa" rows="11" autocomplete="off" spellcheck="true"></textarea>' +
     '<button type="button" class="btn-secondary px-btn" id="px-wa-copy">Copier le message WhatsApp</button>' +
+    '<button type="button" class="btn-secondary px-btn" id="px-wa-regen">Régénérer le message</button>' +
     '<button type="button" class="btn-primary px-btn" id="px-wa-publish">Publier sur WhatsApp</button>' +
     '<button type="button" class="px-link" id="px-wa-reset">Remettre le message d\'origine</button>' +
     '<div id="px-wa-msg" role="status" hidden></div></div>' +
@@ -464,12 +465,19 @@
   const WA_CONTACT = ["📞 04 65 84 89 18", "📍 ZAC Avon, Bretelle de la Plaine, 13120 Gardanne", "🌐 bistroburgergardanne.com", "📸 @bistroburger_gardanne"];
   const waEdits = new WeakMap(); // plat → { auto, text } : le message modifié à la main, tant que le plat n'a pas changé
   let waCur = null; // { p, auto } du message affiché
+  // « Régénérer le message » : chaque clic passe à la formulation suivante (salutation + accroche) ; le 1er message (v = 0) est celui validé le 21/12.
+  const waVar = new WeakMap();
+  const WA_HELLO = ["Bonjour à tous 👋", "Bonjour à toutes et à tous 👋", "Bonjour tout le monde 👋", "Bonjour, c'est Bistro Burger 👋"];
+  const WA_HOOK_PLAT = ["Voici le plat du jour chez Bistro Burger :", "Le plat du jour est arrivé :", "Au menu aujourd'hui chez Bistro Burger :", "Aujourd'hui, notre plat du jour :"];
+  const WA_HOOK_SUG = ["Une suggestion du jour à découvrir :", "Notre suggestion du jour :", "Aujourd'hui, côté suggestion :", "Une suggestion du jour pour vous :"];
+  const WA_HOOK_SUG2 = ["Une autre suggestion du jour :", "Et aussi, une suggestion du jour :", "Notre autre suggestion du jour :", "Une seconde suggestion du jour :"];
   function waMessage(sec, k) {
-    const p = sec.dishes[0];
+    const p = sec.dishes[0], v = waVar.get(p) || 0;
     const a = cleanPrice(p.surPlace), b = cleanPrice(p.emporter);
     const prix = a && b ? a + " € sur place · " + b + " € à emporter" : a ? a + " € sur place" : b ? b + " € à emporter" : "";
-    const bonjour = k % 2 ? "Bonjour à toutes et à tous 👋" : "Bonjour à tous 👋";
-    const accroche = sec.big ? "Voici le plat du jour chez Bistro Burger :" : k > 1 ? "Une autre suggestion du jour :" : "Une suggestion du jour à découvrir :";
+    const bonjour = WA_HELLO[v === 0 ? k % 2 : (v + k) % WA_HELLO.length];
+    const hooks = sec.big ? WA_HOOK_PLAT : k > 1 ? WA_HOOK_SUG2 : WA_HOOK_SUG;
+    const accroche = hooks[v % hooks.length];
     return [bonjour, accroche, "", (sec.big ? "🍽️ *" : "⭐ *") + p.titre.trim().replace(/\s+/g, " ") + "*",
       prix ? "💶 " + prix : null, p.horaire.trim() ? "⏰ " + dispoText(p) : null, "", "N'hésitez pas à réserver ou passer commande.", "", ...WA_CONTACT]
       .filter((x) => x !== null).join("\n");
@@ -1384,6 +1392,13 @@
       $("px-wa").addEventListener("input", () => { if (waCur) waEdits.set(waCur.p, { auto: waCur.auto, text: $("px-wa").value }); });
       $("px-wa-copy").addEventListener("click", copyWa);
       $("px-wa-publish").addEventListener("click", publishWa);
+      $("px-wa-regen").addEventListener("click", () => {
+        if (!waCur) return;
+        waEdits.delete(waCur.p);
+        waVar.set(waCur.p, (waVar.get(waCur.p) || 0) + 1);
+        renderWa(true);
+        $("px-wa-msg").hidden = true;
+      });
       $("px-wa-reset").addEventListener("click", () => { if (waCur) waEdits.delete(waCur.p); renderWa(true); $("px-wa-msg").hidden = true; });
       $("px-regen").addEventListener("click", regenerate);
       $("px-chat-form").addEventListener("submit", sendChat);
