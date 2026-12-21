@@ -160,8 +160,8 @@ window.PlatDescriptions = (() => {
   ];
   // Garnitures dont l'article est connu : [mot, article indéfini, article défini].
   const ARTICLES = [
-    [/^(?:frites|potatoes|pommes|l[ée]gumes|p[âa]tes|tagliatelles|spaghettis?|haricots|lentilles|carottes|courgettes|champignons|brocolis|[ée]pinards|crudit[ée]s|gnocchis|linguine|penne|trofie|coquillettes|pois)(?=\s|$)/i, "des ", "les "],
-    [/^(?:pur[ée]e|semoule|ratatouille|polenta|salade|po[êe]l[ée]e|fondue)(?=\s|$)/i, "de la ", "la "],
+    [/^(?:frites|potatoes|pommes|(?:petits\s+)?l[ée]gumes|p[âa]tes|tagliatelles|spaghettis?|haricots|lentilles|carottes|courgettes|champignons|brocolis|[ée]pinards|crudit[ée]s|gnocchis|linguine|penne|trofie|coquillettes|pois)(?=\s|$)/i, "des ", "les "],
+    [/^(?:pur[ée]e|mousseline|semoule|ratatouille|polenta|salade|po[êe]l[ée]e|fondue)(?=\s|$)/i, "de la ", "la "],
     [/^(?:riz|taboul[ée]|boulgour|quinoa)(?=\s|$)/i, "du ", "le "],
     [/^(?:gratin|[ée]cras[ée]|m[ée]li-m[ée]lo|risotto|aligot)(?=\s|$)/i, "un ", "le "],
   ];
@@ -252,7 +252,11 @@ window.PlatDescriptions = (() => {
       rawSides.unshift(main.slice(pair[1].at).trim());
       main = main.slice(0, pair[0].end).trim();
     }
-    const sides = rawSides.map(bare);
+    // « sauce au cèpe mousseline de butternut » (sans virgule) : l'accompagnement est séparé de la sauce.
+    const sideStart = /\s+((?:mousseline|pur[ée]e|gratin|[ée]cras[ée]|risotto|polenta|riz|pommes|po[êe]l[ée]e|ratatouille|semoule|tagliatelles|frites|(?:petits\s+)?l[ée]gumes?)\b.*)$/i.exec(sauce);
+    if (sauce && sideStart && sideStart.index > 0) { rawSides.unshift(lower(sideStart[1])); sauce = sauce.slice(0, sideStart.index).trim(); }
+    // « petit légume d'antan » : au singulier dans l'intitulé, mais on parle de petits légumes.
+    const sides = rawSides.map((s) => bare(s.replace(/\bpetit l[ée]gumes?\b/i, "petits légumes")));
     const many = plural(main), m = cap(lower(main));
     const masc = sauce && /^(?:jus|beurre|coulis)/i.test(sauce);
     // « Aiguillettes de poulet et LEUR crème », « Paupiette et SA sauce », « Pavé et SON beurre blanc ».
@@ -276,7 +280,8 @@ window.PlatDescriptions = (() => {
       const rest = main.slice(head.end).replace(/^[\s,]+/, "").trim();
       const first = (rest.split(/\s+/)[0] || "").toLowerCase();
       if (rest && /^[a-zàâçéèêëîïôûùüÿœ'-]+(?:é|ée|és|ées|i|ie|is|ies|it|ite|its|ites|u|ue|us|ues)$/i.test(first) && !/^(?:au|aux|du|de|des)$/.test(first)) {
-        platText += " " + pron + " " + rest + ".";
+        // « rôti » seul : « Il est servi rôti. » (et non la phrase sèche « Il est rôti. »)
+        platText += " " + pron + (/^\S+$/.test(rest) ? " servi" + (fem ? "e" : "") + (head.pl ? "s" : "") + " " : " ") + rest + ".";
       } else if (rest && /^(?:aux?|à|a|en|façon)\s/i.test(rest + " ")) {
         platText += " " + pron + " préparé" + (fem ? "e" : "") + (head.pl ? "s" : "") + " " + rest + ".";
       }
