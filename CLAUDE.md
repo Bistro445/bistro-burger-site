@@ -220,7 +220,7 @@ ligne** : tout `push` sur la branche déployée part en production après un red
 - Variables d'environnement (jamais dans le code, jamais dans le chat) : `SUPABASE_URL`, `SUPABASE_ANON_KEY`,
   `SUPABASE_SERVICE_ROLE_KEY`, `SITE_URL`, `ALERT_EMAIL` (adresse de secours des alertes, par défaut brasserie.zone.avon@gmail.com), `RECAPTCHA_SITE_KEY`/`RECAPTCHA_SECRET_KEY`, `VAPID_*`,
   `MAINTENANCE_MODE` (="true" met le site en maintenance), `PREVIEW_KEY` (accès privé via `/preview/<clé>`).
-  Facultatives : `GEMINI_API_KEY` (+ `GEMINI_MODEL`, gratuit) et `OPENAI_API_KEY` (+ `OPENAI_MODEL`) : descriptions du plat du jour par IA, `BREVO_*` (newsletter, pas encore reliée), `GOOGLE_CSE_*`, `SERPER_API_KEY` (recherche Google des descriptions), et `RESEND_API_KEY` + `RESEND_FROM_EMAIL` (+ `RESEND_REPLY_TO`) :
+  Facultatives : `GEMINI_API_KEY` (+ `GEMINI_MODEL`, gratuit), `MISTRAL_API_KEY` (+ `MISTRAL_MODEL`, gratuit, relais quand le quota Gemini est atteint ; ajouté le 21/12/2026) et `OPENAI_API_KEY` (+ `OPENAI_MODEL`) : descriptions du plat du jour par IA, `BREVO_*` (newsletter, pas encore reliée), `GOOGLE_CSE_*`, `SERPER_API_KEY` (recherche Google des descriptions), et `RESEND_API_KEY` + `RESEND_FROM_EMAIL` (+ `RESEND_REPLY_TO`) :
   e-mails soignés par Resend : confirmation au client quand le restaurant clique sur "Confirmer" dans l'admin, et alertes
   "nouvelle réservation/commande" au restaurant. Modèles (couleurs, texte) dans `api/_lib/emailTemplates.js`, envoi dans
   `api/_lib/mailer.js`. Sans ces variables : pas d'e-mail client (l'admin le signale) et les alertes repassent par

@@ -5,6 +5,7 @@
 // le navigateur, ni dans le chat :
 //   - GEMINI_API_KEY (Google, formule GRATUITE d'AI Studio, choix du restaurant le 10/12/2026) : essayé en premier ;
 //     modèle GEMINI_MODEL (facultatif, par défaut « gemini-helium », seul modèle du plan gratuit le 21/12/2026).
+//   - MISTRAL_API_KEY (Mistral, gratuit, ajouté le 21/12/2026) : essayé si Gemini échoue ; modèle MISTRAL_MODEL (défaut mistral-small-latest).
 //   - OPENAI_API_KEY (ChatGPT, payant) : modèle OPENAI_MODEL (facultatif, par défaut gpt-5.4-mini).
 // Si Gemini échoue (quota gratuit atteint…) et qu'une clé OpenAI existe, on essaie OpenAI. Sans aucune clé, l'admin repasse aux
 // descriptions gratuites écrites sans IA (public/admin/platdujour-descriptions.js). Appels HTTP directs (fetch de Node ≥ 20) :
@@ -17,6 +18,7 @@ const { createClient } = require("@supabase/supabase-js");
 
 const GEMINI_MODEL = (process.env.GEMINI_MODEL || "gemini-helium").trim();
 const OPENAI_MODEL = (process.env.OPENAI_MODEL || "gpt-5.4-mini").trim();
+const MISTRAL_MODEL = (process.env.MISTRAL_MODEL || "mistral-small-latest").trim();
 
 async function requireUser(req) {
   const auth = req.headers.authorization || "";
@@ -226,6 +228,31 @@ async function askGemini(key, userMsg, meta) {
   return ((cand.content && cand.content.parts) || []).filter((p) => !p.thought).map((p) => p.text || "").join("");
 }
 
+/* ---------- Mistral (société française, formule gratuite « Experiment ») ---------- */
+// Ajouté le 21/12/2026 : prend le relais quand le quota gratuit de Gemini est atteint. Même consigne, mêmes résultats de recherche.
+async function askMistral(key, userMsg) {
+  const payload = {
+    model: MISTRAL_MODEL,
+    messages: [{ role: "system", content: SYSTEM }, { role: "user", content: userMsg }],
+    response_format: { type: "json_object" },
+    temperature: 0.4,
+    max_tokens: 800,
+  };
+  const { r, data } = await post("https://api.mistral.ai/v1/chat/completions", { authorization: "Bearer " + key }, payload, 30000);
+  if (!r.ok) {
+    const msg = (data && (data.message || (data.error && data.error.message))) || "";
+    console.error("[descriptions] Mistral a répondu " + r.status + " : " + JSON.stringify(msg).slice(0, 300));
+    if (r.status === 401) throw new Fail("La clé Mistral n'est pas valable (refusée). Remplacez-la dans Hostinger : variable MISTRAL_API_KEY.", "bad_key");
+    if (r.status === 429) throw new Fail("Le quota gratuit de Mistral est atteint pour le moment. Réessayez dans une minute.", "quota");
+    if (r.status === 404) throw new Fail("Le modèle « " + MISTRAL_MODEL + " » n'est pas disponible pour cette clé Mistral.");
+    if (r.status >= 500) throw new Fail("Le service Mistral est momentanément indisponible. Réessayez dans une minute.");
+    throw new Fail("Mistral n'a pas pu écrire les descriptions.");
+  }
+  const text = (((data && data.choices && data.choices[0] && data.choices[0].message) || {}).content) || "";
+  if (!text) throw new Fail("Mistral n'a pas pu écrire les descriptions.");
+  return text;
+}
+
 /* ---------- OpenAI (ChatGPT) ---------- */
 // API Responses + outil web_search : ChatGPT cherche sur le web avant d'écrire (21/12/2026).
 async function askOpenAI(key, userMsg) {
@@ -295,6 +322,7 @@ module.exports = async (req, res) => {
   }
   const providers = [
     ["gemini", (process.env.GEMINI_API_KEY || "").trim(), askGemini, GEMINI_MODEL],
+    ["mistral", (process.env.MISTRAL_API_KEY || "").trim(), askMistral, MISTRAL_MODEL],
     ["openai", (process.env.OPENAI_API_KEY || "").trim(), askOpenAI, OPENAI_MODEL],
   ].filter((p) => p[1]);
   const body = typeof req.body === "string" ? (() => { try { return JSON.parse(req.body); } catch { return {}; } })() : req.body || {};
