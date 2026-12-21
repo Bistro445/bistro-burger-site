@@ -153,14 +153,14 @@
   const SKELETON =
     '<button type="button" class="back-btn" id="px-back">‹ Retour</button>' +
     "<h1>Plat du jour express</h1>" +
-    '<p class="dashboard-note">Remplissez le plat du jour et les suggestions, puis « Publier ». La story se fait toute seule.</p>' +
+    '<p class="dashboard-note px-lead">Trois étapes : écrivez le plat du jour, ajoutez vos suggestions, puis publiez. La story et le message WhatsApp se font tout seuls.</p>' +
     '<div class="px-grid"><div class="px-work">' +
     '<div id="px-msg" role="status" hidden></div>' +
     '<ul class="px-questions" id="px-questions" hidden></ul>' +
     '<section class="px-block"><h2>Plat du jour</h2><div id="px-plat"></div></section>' +
     '<section class="px-block"><h2>Suggestions</h2><div id="px-sug-list"></div>' +
     '<button type="button" class="btn-secondary px-btn" id="px-add-sug">+ Ajouter une suggestion</button></section>' +
-    "<section>" +
+    '<section class="px-block px-publish"><h2>Publier</h2>' +
     '<div id="px-ig-zone" hidden><p class="px-label" id="px-ig-text"></p><div id="px-ig-list"></div></div>' +
     '<button type="button" class="btn-primary px-btn" id="px-publish">Publier</button>' +
     '<button type="button" class="btn-secondary px-btn" id="px-ig-only" hidden>Publier sur Instagram</button>' +
@@ -180,32 +180,39 @@
     '<button type="button" class="px-link" id="px-ig-disconnect" hidden>Retirer la connexion Instagram</button>' +
     '<div id="px-ig-msg" role="status" hidden></div></details>' +
     "</section></div>" +
-    '<aside class="px-result" id="px-result"><section><h2>La story</h2>' +
+    // Panneau de droite (refait le 21/12/2026 : « trop d'éléments, aère, occupe tout l'espace ») : l'image et son message WhatsApp
+    // côte à côte ; la modification par discussion, la photo et l'aperçu du site sont repliés.
+    '<aside class="px-result" id="px-result">' +
+    '<section class="px-block px-pick"><h2>Aperçu et messages</h2>' +
+    '<p class="px-sub">Choisissez l\'image : le message WhatsApp qui l\'accompagne s\'affiche à côté.</p>' +
+    '<div class="px-tabs" id="px-tabs" role="group" aria-label="Image affichée" hidden></div>' +
+    '<div class="px-pair">' +
+    '<div class="px-box px-story-box"><h3>Story</h3>' +
     '<div class="px-tabs" id="px-models" role="group" aria-label="Modèle de story"></div>' +
     '<p class="dashboard-note" id="px-model-note"></p>' +
-    '<div class="px-tabs" id="px-tabs" role="group" aria-label="Image affichée" hidden></div>' +
     '<div id="px-phrase-zone" hidden><label class="px-label" for="px-phrase">Phrase d\'annonce (facultatif)</label><input class="field" id="px-phrase" maxlength="34"></div>' +
-    // Message WhatsApp : juste sous les onglets d'images, AU-DESSUS de la story (très haute : en dessous, on ne le voyait pas).
-    '<div id="px-wa-zone" hidden><h3>Message WhatsApp</h3><label class="px-label" for="px-wa">Message de cette image (modifiable)</label>' +
+    '<canvas id="px-story" width="1080" height="1920" role="img" aria-label="Visuel de story du plat sélectionné"></canvas>' +
+    '<div class="px-actions"><button type="button" class="btn-secondary px-btn" id="px-regen">Régénérer la story</button>' +
+    '<button type="button" class="btn-secondary px-btn" id="px-download">Enregistrer les images</button></div>' +
+    '<details class="px-details"><summary>Ajouter une photo du plat (modèle Fond vert)</summary>' +
+    '<input type="file" id="px-photo" accept="image/*" aria-label="Photo du plat"></details>' +
+    '<div id="px-img-msg" role="status" hidden></div></div>' +
+    '<div class="px-box" id="px-wa-zone" hidden><h3>Message WhatsApp</h3>' +
+    '<p class="px-sub">Modifiable. Collez-le dans la Chaîne avec l\'image enregistrée.</p>' +
     '<div class="px-tabs" id="px-wa-forms" role="group" aria-label="Longueur du message"></div>' +
-    '<textarea class="field" id="px-wa" rows="11" autocomplete="off" spellcheck="true"></textarea>' +
-    '<button type="button" class="btn-secondary px-btn" id="px-wa-copy">Copier le message WhatsApp</button>' +
-    '<button type="button" class="btn-secondary px-btn" id="px-wa-regen">Régénérer le message</button>' +
+    '<textarea class="field" id="px-wa" rows="12" autocomplete="off" spellcheck="true" aria-label="Message WhatsApp de cette image"></textarea>' +
+    '<div class="px-actions"><button type="button" class="btn-secondary px-btn" id="px-wa-copy">Copier le message</button>' +
+    '<button type="button" class="btn-secondary px-btn" id="px-wa-regen">Régénérer le message</button></div>' +
     '<button type="button" class="btn-primary px-btn" id="px-wa-publish">Publier sur WhatsApp</button>' +
     '<button type="button" class="px-link" id="px-wa-reset">Remettre le message d\'origine</button>' +
     '<div id="px-wa-msg" role="status" hidden></div></div>' +
-    '<canvas id="px-story" width="1080" height="1920" role="img" aria-label="Visuel de story du plat sélectionné"></canvas>' +
-    '<button type="button" class="btn-secondary px-btn" id="px-regen">Régénérer la story</button>' +
-    '<button type="button" class="btn-secondary px-btn" id="px-download">Enregistrer les images</button>' +
-    '<label class="px-label" for="px-photo">Photo du plat (modèle Fond vert, facultatif)</label>' +
-    '<input type="file" id="px-photo" accept="image/*">' +
-    '<div id="px-img-msg" role="status" hidden></div></section>' +
-    '<section class="px-chat"><h2>Demander une modification</h2>' +
+    '</div></section>' +
+    '<details class="px-block px-fold px-chat"><summary>Demander une modification</summary>' +
     '<div class="px-chat-log" id="px-chat-log" aria-live="polite"></div>' +
     '<form class="px-chat-form" id="px-chat-form"><input class="field" id="px-chat-in" autocomplete="off" enterkeyhint="send" placeholder="Ex. : prix 17, fond vert" aria-label="Modification à faire">' +
     '<button type="submit" class="btn-primary">Envoyer</button></form>' +
-    '<div class="px-tabs px-chat-ideas" id="px-chat-ideas" aria-label="Exemples"></div></section>' +
-    '<section><h2>Sur le site</h2><div id="px-preview"></div></section></aside></div>';
+    '<div class="px-tabs px-chat-ideas" id="px-chat-ideas" aria-label="Exemples"></div></details>' +
+    '<details class="px-block px-fold"><summary>Voir le plat tel qu\'il apparaîtra sur le site</summary><div id="px-preview"></div></details></aside></div>';
 
   /* ---------- Descriptions : IA du serveur d'abord (api/admin/descriptions.js : Gemini gratuit ou ChatGPT, clés GEMINI_API_KEY / OPENAI_API_KEY, 10/12/2026),
      sinon jusqu'à 3 propositions écrites SANS IA (platdujour-descriptions.js, gratuit) ---------- */

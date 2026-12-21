@@ -1669,3 +1669,35 @@ button.section-card:hover .section-card-btn{
 .px-chat-ideas button{min-height:34px; padding:5px 10px; font-size:13px}
 .px-steps{margin:10px 0 0; padding-left:20px; display:grid; gap:6px; font-size:14px; line-height:1.45; color:var(--muted, inherit)}
 #px-ig-zone{margin:14px 0 4px}
+
+/* Plat du jour express : refonte du 21/12/2026 (« trop d'éléments, aère, occupe tout l'espace, il y a un espace vide à droite »).
+   La rubrique prend toute la largeur ; étapes numérotées à gauche, aperçu + message WhatsApp côte à côte à droite. */
+#pdjexpress-view{max-width:none !important; background:none; border:none; box-shadow:none; padding:0}
+.app-main:has(#pdjexpress-view:not([hidden])){max-width:none}
+.px-lead{max-width:62ch; font-size:15.5px; margin:6px 0 0}
+.px-grid{gap:32px; margin-top:26px}
+.px-work,.px-result{gap:28px}
+.px-block{padding:26px; border-radius:18px; box-shadow:0 1px 3px rgba(14,70,61,.06)}
+.px-work{counter-reset:px}
+.px-block>h2{display:flex; align-items:center; gap:12px; font-size:20px}
+.px-work .px-block>h2::before{counter-increment:px; content:counter(px); display:grid; place-items:center; flex:none; width:30px; height:30px; border-radius:50%; background:var(--green-800); color:#fff; font-size:15px; font-family:var(--font-heading)}
+.px-sub{margin:0; font-size:14px; line-height:1.45; color:var(--muted, #5b6b66)}
+.px-dish{gap:16px; margin-top:22px; padding-top:22px}
+.px-pair{display:grid; gap:22px; grid-template-columns:minmax(0,1fr)}
+.px-box{display:grid; gap:12px; align-content:start; min-width:0; padding:18px; border:1px solid var(--border); border-radius:14px; background:rgba(18,87,76,.03)}
+.px-box[hidden]{display:none}
+.px-actions{display:grid; grid-template-columns:1fr 1fr; gap:10px}
+.px-grid .px-box textarea.field{min-height:250px}
+#px-story{max-width:100%}
+.px-fold{padding:0}
+.px-fold>summary{display:flex; align-items:center; justify-content:space-between; padding:18px 24px; cursor:pointer; list-style:none; font-weight:700; font-size:16px; color:var(--green-800)}
+.px-fold>summary::-webkit-details-marker{display:none}
+.px-fold>summary::after{content:"+"; font-size:22px; font-weight:400; line-height:1}
+.px-fold[open]>summary::after{content:"\2212"}
+.px-fold>*:not(summary){margin:0 24px 24px}
+@media (min-width:1100px){
+  .px-grid{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr); gap:32px}
+  .px-result{grid-column:2; grid-row:1 / 3; position:sticky; top:14px; align-self:start; max-height:calc(100vh - 28px); overflow-y:auto; padding-right:4px}
+  .px-pair{grid-template-columns:minmax(230px,260px) minmax(0,1fr)}
+}
+#px-model-note{display:none}
