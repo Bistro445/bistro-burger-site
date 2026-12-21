@@ -137,7 +137,7 @@ fichier public `data.generated.js`. Mise en service : exécuter **une seule fois
   du jour et la case se vide. Pas de chemin inverse (demande du restaurant) : la pile « annule » de la discussion est vidée à ce moment.
 - **IA pour les descriptions (10/12/2026, demande du restaurant : « plus juste »)** : « Générer les descriptions » appelle
   d'abord `api/admin/descriptions.js` : **Gemini** (Google, formule gratuite, clé `GEMINI_API_KEY`, modèle `GEMINI_MODEL`, par défaut
-  `gemini-flash-latest`) essayé en premier, puis **ChatGPT** (`OPENAI_API_KEY`, `OPENAI_MODEL`, par défaut `gpt-5.4-mini`). Clés dans
+  `gemini-helium`) essayé en premier, puis **ChatGPT** (`OPENAI_API_KEY`, `OPENAI_MODEL`, par défaut `gpt-5.4-mini`). Clés dans
   Hostinger, **jamais dans le code ni le chat**. 3 propositions (courte, moyenne, complète) sur le modèle de la description
   écrite par le restaurant pour l'Échine de porc ; mots interdits filtrés par le serveur ; 40 demandes/heure par compte.
   **21/12/2026 (demande du restaurant)** : l'IA cherche TOUJOURS sur Google ce qu'est chaque élément du plat avant d'écrire

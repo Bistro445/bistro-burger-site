@@ -4,7 +4,7 @@
 // Deux services possibles, chacun avec sa variable d'environnement (Hostinger) — jamais dans le code (dépôt public), ni dans
 // le navigateur, ni dans le chat :
 //   - GEMINI_API_KEY (Google, formule GRATUITE d'AI Studio, choix du restaurant le 10/12/2026) : essayé en premier ;
-//     modèle GEMINI_MODEL (facultatif, par défaut l'alias « gemini-flash-latest »).
+//     modèle GEMINI_MODEL (facultatif, par défaut « gemini-helium », seul modèle du plan gratuit le 21/12/2026).
 //   - OPENAI_API_KEY (ChatGPT, payant) : modèle OPENAI_MODEL (facultatif, par défaut gpt-5.4-mini).
 // Si Gemini échoue (quota gratuit atteint…) et qu'une clé OpenAI existe, on essaie OpenAI. Sans aucune clé, l'admin repasse aux
 // descriptions gratuites écrites sans IA (public/admin/platdujour-descriptions.js). Appels HTTP directs (fetch de Node ≥ 20) :
@@ -15,7 +15,7 @@
 // en 4 lignes au plus sur la story (≈ 180 caractères ; MAX_CHARS).
 const { createClient } = require("@supabase/supabase-js");
 
-const GEMINI_MODEL = (process.env.GEMINI_MODEL || "gemini-flash-latest").trim();
+const GEMINI_MODEL = (process.env.GEMINI_MODEL || "gemini-helium").trim();
 const OPENAI_MODEL = (process.env.OPENAI_MODEL || "gpt-5.4-mini").trim();
 
 async function requireUser(req) {
