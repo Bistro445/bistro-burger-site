@@ -207,6 +207,12 @@ fichier public `data.generated.js`. Mise en service : exécuter **une seule fois
   **Choix des stories (21/12/2026, demande du restaurant)** : plus d'envoi automatique de tout. Une case par image (plat du jour,
   suggestions), **aucune cochée au départ** ; « Publier » met le site à jour et n'envoie sur Instagram que les images cochées ;
   le bouton **« Publier sur Instagram »**, sous « Publier », envoie les images cochées seules (sans toucher au site). Rien ne part sans case cochée.
+- **Message WhatsApp (21/12/2026, demande du restaurant)** : sous les boutons de l'image affichée, un champ « Message WhatsApp de cette image
+  (modifiable) » + « Copier le message WhatsApp » (waMessage / renderWa / copyWa). UN message par image : salutation, « Voici le plat du jour
+  chez Bistro Burger » (ou « Une suggestion du jour… »), titre exact en gras, prix, horaire s'il y en a, « N'hésitez pas à réserver ou passer
+  commande. », puis coordonnées (WA_CONTACT : téléphone, adresse, site, Instagram, repris de pages/index.html). Modifiable à la main
+  (gardé tant que le plat/prix ne change pas ; « Remettre le message d'origine »). **Envoi automatique vers une Chaîne WhatsApp impossible**
+  (pas d'API officielle) : on copie et on colle ; ne jamais proposer d'outil non officiel (risque de bannir le numéro).
 - `/admin/#express` ouvre la rubrique ; `/admin/#express=<base64url de {plats, date, questions}>` l'ouvre préremplie (page
   Claude privée qui rédige le texte). Un lien ne publie jamais : il faut être connecté et cliquer sur « Publier ».
 

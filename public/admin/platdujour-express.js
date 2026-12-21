@@ -188,6 +188,11 @@
     '<canvas id="px-story" width="1080" height="1920" role="img" aria-label="Visuel de story du plat sélectionné"></canvas>' +
     '<button type="button" class="btn-secondary px-btn" id="px-regen">Régénérer la story</button>' +
     '<button type="button" class="btn-secondary px-btn" id="px-download">Enregistrer les images</button>' +
+    '<div id="px-wa-zone" hidden><label class="px-label" for="px-wa">Message WhatsApp de cette image (modifiable)</label>' +
+    '<textarea class="field" id="px-wa" rows="13" autocomplete="off" spellcheck="true"></textarea>' +
+    '<button type="button" class="btn-secondary px-btn" id="px-wa-copy">Copier le message WhatsApp</button>' +
+    '<button type="button" class="px-link" id="px-wa-reset">Remettre le message d\'origine</button>' +
+    '<div id="px-wa-msg" role="status" hidden></div></div>' +
     '<label class="px-label" for="px-photo">Photo du plat (modèle Fond vert, facultatif)</label>' +
     '<input type="file" id="px-photo" accept="image/*">' +
     '<div id="px-img-msg" role="status" hidden></div></section>' +
@@ -446,9 +451,47 @@
       draw();
     })));
     renderIgPick();
+    renderWa();
     $("px-model-note").textContent = MODEL_NOTES[state.model] || "";
     $("px-phrase-zone").hidden = state.model !== "annonce";
     $("px-phrase").placeholder = autoPhrase();
+  }
+  /* ---------- Message WhatsApp (21/12/2026, demande du restaurant) : un message par image, pour la Chaîne WhatsApp.
+     Salutation, plat, prix, invitation à réserver, coordonnées (celles du site : pages/index.html). Modifiable à la main ;
+     il se recopie et se colle dans WhatsApp avec l'image (WhatsApp n'a pas d'envoi automatique vers une Chaîne). ---------- */
+  const WA_CONTACT = ["📞 04 65 84 89 18", "📍 ZAC Avon, Bretelle de la Plaine, 13120 Gardanne", "🌐 bistroburgergardanne.com", "📸 @bistroburger_gardanne"];
+  const waEdits = new WeakMap(); // plat → { auto, text } : le message modifié à la main, tant que le plat n'a pas changé
+  let waCur = null; // { p, auto } du message affiché
+  function waMessage(sec, k) {
+    const p = sec.dishes[0];
+    const a = cleanPrice(p.surPlace), b = cleanPrice(p.emporter);
+    const prix = a && b ? a + " € sur place · " + b + " € à emporter" : a ? a + " € sur place" : b ? b + " € à emporter" : "";
+    const bonjour = k % 2 ? "Bonjour à toutes et à tous 👋" : "Bonjour à tous 👋";
+    const accroche = sec.big ? "Voici le plat du jour chez Bistro Burger :" : k > 1 ? "Une autre suggestion du jour :" : "Une suggestion du jour à découvrir :";
+    return [bonjour, accroche, "", (sec.big ? "🍽️ *" : "⭐ *") + p.titre.trim().replace(/\s+/g, " ") + "*",
+      prix ? "💶 " + prix : null, p.horaire.trim() ? "⏰ " + dispoText(p) : null, "", "N'hésitez pas à réserver ou passer commande.", "", ...WA_CONTACT]
+      .filter((x) => x !== null).join("\n");
+  }
+  function renderWa(force) {
+    const zone = $("px-wa-zone"), ta = $("px-wa");
+    if (!zone || !ta) return;
+    const list = sections(), k = state.page || 0, sec = list[k];
+    zone.hidden = !sec;
+    if (!sec) { waCur = null; return; }
+    const p = sec.dishes[0], auto = waMessage(sec, k), e = waEdits.get(p);
+    const same = waCur && waCur.p === p && waCur.auto === auto;
+    waCur = { p, auto };
+    // On ne touche pas au texte pendant qu'on le modifie, ni quand rien n'a changé pour ce plat.
+    if (!force && same) return;
+    ta.value = e && e.auto === auto ? e.text : auto;
+  }
+  async function copyWa() {
+    const ta = $("px-wa"), msg = $("px-wa-msg");
+    let ok = false;
+    try { await navigator.clipboard.writeText(ta.value); ok = true; } catch { /* repli ci-dessous */ }
+    if (!ok) { ta.select(); try { ok = document.execCommand("copy"); } catch { ok = false; } }
+    msg.hidden = false;
+    msg.textContent = ok ? "Message copié. Collez-le dans la Chaîne WhatsApp avec l'image (« Enregistrer les images » pour l'avoir)." : "La copie a échoué : sélectionnez le texte et copiez-le à la main.";
   }
   function refresh() {
     state.plats.forEach((p, i) => {
@@ -1329,6 +1372,9 @@
       $("px-undo").addEventListener("click", undo);
       $("px-share").addEventListener("click", share);
       $("px-download").addEventListener("click", download);
+      $("px-wa").addEventListener("input", () => { if (waCur) waEdits.set(waCur.p, { auto: waCur.auto, text: $("px-wa").value }); });
+      $("px-wa-copy").addEventListener("click", copyWa);
+      $("px-wa-reset").addEventListener("click", () => { if (waCur) waEdits.delete(waCur.p); renderWa(true); $("px-wa-msg").hidden = true; });
       $("px-regen").addEventListener("click", regenerate);
       $("px-chat-form").addEventListener("submit", sendChat);
       $("px-chat-ideas").replaceChildren(...IDEAS.map((t) => {
