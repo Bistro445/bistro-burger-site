@@ -154,7 +154,9 @@
     '<button type="button" class="back-btn" id="px-back">‹ Retour</button>' +
     "<h1>Plat du jour express</h1>" +
     '<p class="dashboard-note px-lead">Trois étapes : écrivez le plat du jour, ajoutez vos suggestions, puis publiez. La story et le message WhatsApp se font tout seuls.</p>' +
-    '<div class="px-grid"><div class="px-work">' +
+    '<div class="px-layout" id="px-layout" role="group" aria-label="Largeur des cartes"><span>Largeur des cartes</span>' +
+    '<button type="button" data-w="eq">Équilibrée</button><button type="button" data-w="form">Formulaire large</button><button type="button" data-w="prev">Aperçu large</button></div>' +
+    '<div class="px-grid" id="px-grid"><div class="px-work">' +
     '<div id="px-msg" role="status" hidden></div>' +
     '<ul class="px-questions" id="px-questions" hidden></ul>' +
     '<section class="px-block"><h2>Plat du jour</h2><div id="px-plat"></div></section>' +
@@ -1419,6 +1421,21 @@
       $("px-wa").addEventListener("input", () => { if (waCur) waEdits.set(waCur.p, { auto: waCur.auto, text: $("px-wa").value }); });
       $("px-wa-copy").addEventListener("click", copyWa);
       $("px-wa-publish").addEventListener("click", publishWa);
+      // Largeur des cartes (21/12/2026) : équilibrée, formulaire large ou aperçu large ; le choix est gardé dans ce navigateur.
+      const LAYOUT_KEY = "px-largeur";
+      const setLayout = (w) => {
+        const grid = $("px-grid");
+        grid.classList.remove("px-w-form", "px-w-prev");
+        if (w === "form" || w === "prev") grid.classList.add("px-w-" + w);
+        document.querySelectorAll("#px-layout button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.w === (w === "form" || w === "prev" ? w : "eq"))));
+      };
+      let savedW = "eq";
+      try { savedW = localStorage.getItem(LAYOUT_KEY) || "eq"; } catch { /* navigateur sans stockage : largeur par défaut */ }
+      setLayout(savedW);
+      document.querySelectorAll("#px-layout button").forEach((b) => b.addEventListener("click", () => {
+        setLayout(b.dataset.w);
+        try { localStorage.setItem(LAYOUT_KEY, b.dataset.w); } catch { /* ignoré */ }
+      }));
       $("px-wa-regen").addEventListener("click", () => {
         if (!waCur) return;
         waEdits.delete(waCur.p);

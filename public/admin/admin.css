@@ -1701,3 +1701,16 @@ button.section-card:hover .section-card-btn{
   .px-pair{grid-template-columns:minmax(230px,260px) minmax(0,1fr)}
 }
 #px-model-note{display:none}
+
+/* Largeur des cartes (choix du restaurant, 21/12/2026) */
+.px-layout{display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:14px}
+.px-layout span{font-size:14px; font-weight:600; margin-right:4px}
+.px-layout button{min-height:38px; padding:6px 14px; border:1px solid var(--green-800); border-radius:999px; background:#fff; color:var(--green-800); font-weight:600; font-size:14px; cursor:pointer}
+.px-layout button[aria-pressed=true]{background:var(--green-800); color:#fff}
+@media (min-width:1100px){
+  .px-grid.px-w-form{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr)}
+  .px-grid.px-w-form .px-pair{grid-template-columns:minmax(0,1fr)}
+  .px-grid.px-w-form #px-story{max-width:260px}
+  .px-grid.px-w-prev{grid-template-columns:minmax(0,.7fr) minmax(0,1.7fr)}
+  .px-grid.px-w-prev .px-pair{grid-template-columns:minmax(230px,300px) minmax(0,1fr)}
+}
