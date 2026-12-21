@@ -143,7 +143,7 @@ fichier public `data.generated.js`. Mise en service : exécuter **une seule fois
   **21/12/2026 (demande du restaurant)** : l'IA cherche TOUJOURS sur Google ce qu'est chaque élément du plat avant d'écrire
   (l'outil `google_search` de Gemini est refusé en 429 sur le plan gratuit : la recherche est faite par le SERVEUR, `lookupSources` : **`SERPER_API_KEY`** = résultats de Google via serper.dev, 2 500 gratuits, sinon `GOOGLE_CSE_API_KEY` + `GOOGLE_CSE_ID`, sinon Wikipédia en secours ; Gemini tourne en réflexion « minimale », ~4 s ; ChatGPT : API Responses), sans
   reprendre les recettes trouvées en ligne ; **la version la plus complète tient en 4 lignes sur la story** (180 caractères demandés,
-  au-delà de 190 écartées ; descriptions sans IA : MAX = 170). Sans clé, l'admin le dit (« Recherche Google impossible… »). Sans clé
+  au-delà de 190 écartées ; descriptions sans IA : MAX = 170). **Approche MIXTE (21/12/2026)** : l'admin demande d'abord l'IA (recherche Google + Gemini) ; si elle ne répond pas, repli sur les descriptions sans IA enrichies de définitions Google (mode: "search" : searchDefinitions, PlatDescriptions.propose(titre, version, web)). Sans clé
   (`code: "no_key"`) ou en cas d'erreur : repli automatique sur les descriptions sans IA ci-dessous.
 - Descriptions sans IA (repli, gratuites) : **lexique LEX** (10/12/2026, une centaine de morceaux, poissons, accompagnements, sauces,
   fromages, définis comme « L'échine de porc est un morceau prélevé dans le cou du porc… » / « …accompagné de riz basmati, une variété

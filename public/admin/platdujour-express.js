@@ -215,22 +215,27 @@
     const version = same ? prev.version + 1 : 0;
     gens.set(p, Object.assign({}, same ? prev : {}, { loading: true, error: "", titre, version }));
     updateGen(p);
-    // 21/12/2026 (choix du restaurant, Gemini étant capricieux) : descriptions SANS IA, avec une recherche Google automatique
-    // pour les éléments que le lexique ne connaît pas (le serveur renvoie les phrases de définition, le navigateur les assemble).
-    let web = [], note = "";
+    // 21/12/2026 : approche MIXTE. 1) le serveur cherche sur Google puis Gemini rédige à partir des résultats ; 2) si Gemini ne répond
+    // pas (quota, panne, aucune clé), repli automatique : descriptions sans IA + définitions trouvées sur Google.
+    let list = null, web = [], note = "";
+    const headers = Object.assign({ "Content-Type": "application/json" }, await window.adminAuth.authHeader());
     try {
-      const headers = Object.assign({ "Content-Type": "application/json" }, await window.adminAuth.authHeader());
-      const r = await fetch("/api/admin/descriptions", { method: "POST", headers, body: JSON.stringify({ titre, mode: "search" }) });
+      const r = await fetch("/api/admin/descriptions", { method: "POST", headers, body: JSON.stringify({ titre, avoid: same && prev.ai ? prev.list : [] }) });
       const j = await r.json().catch(() => ({}));
-      if (r.ok && Array.isArray(j.defs)) {
-        web = j.defs;
-        note = j.source === "google" ? "" : "Recherche Google indisponible : définitions cherchées sur Wikipédia à la place.";
-      } else note = "La recherche sur Google n'a pas répondu : voici les descriptions sans recherche.";
-    } catch {
-      note = "La recherche sur Google n'a pas répondu : voici les descriptions sans recherche.";
+      if (r.ok && Array.isArray(j.list) && j.list.length) list = j.list;
+    } catch { /* repli ci-dessous */ }
+    if (!list) {
+      note = "L'IA n'a pas répondu : voici des descriptions écrites sans IA, avec les définitions trouvées sur Google.";
+      try {
+        const r = await fetch("/api/admin/descriptions", { method: "POST", headers, body: JSON.stringify({ titre, mode: "search" }) });
+        const j = await r.json().catch(() => ({}));
+        if (r.ok && Array.isArray(j.defs)) web = j.defs;
+      } catch { note = "L'IA n'a pas répondu : voici des descriptions écrites sans IA."; }
     }
     if (titre !== p.titre.trim()) return; // l'intitulé a changé pendant l'attente : on ne mélange pas
-    if (window.PlatDescriptions) {
+    if (list) {
+      gens.set(p, { list, version, titre, ai: true });
+    } else if (window.PlatDescriptions) {
       // Propositions sans étiquette (plus de « Simple / Soutenue / Détaillée » : demande du 09/12/2026).
       gens.set(p, { list: window.PlatDescriptions.propose(p.titre, version, web), version, titre, note });
     } else {
@@ -242,7 +247,7 @@
     const g = gens.get(p) || {};
     const zone = el("div", { className: "px-gen", id: "px-gen" + i });
     if (g.error) zone.append(el("p", { className: "login-error", textContent: g.error }));
-    if (g.loading) zone.append(el("p", { className: "dashboard-note", textContent: "Recherche du plat sur Google… (quelques secondes)" }));
+    if (g.loading) zone.append(el("p", { className: "dashboard-note", textContent: "Recherche du plat sur Google puis rédaction… (quelques secondes)" }));
     if (g.note) zone.append(el("p", { className: "dashboard-note", textContent: g.note }));
     if (g.list && !g.loading) {
       zone.append(el("p", { className: "dashboard-note", textContent: "Cliquez sur celle qui vous plaît. Vous pourrez encore la modifier." }));
