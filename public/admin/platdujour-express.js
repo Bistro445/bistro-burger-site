@@ -217,15 +217,17 @@
     updateGen(p);
     // 21/12/2026 : approche MIXTE. 1) le serveur cherche sur Google puis Gemini rédige à partir des résultats ; 2) si Gemini ne répond
     // pas (quota, panne, aucune clé), repli automatique : descriptions sans IA + définitions trouvées sur Google.
-    let list = null, web = [], note = "";
+    let list = null, web = [], note = "", reason = "";
     const headers = Object.assign({ "Content-Type": "application/json" }, await window.adminAuth.authHeader());
     try {
       const r = await fetch("/api/admin/descriptions", { method: "POST", headers, body: JSON.stringify({ titre, avoid: same && prev.ai ? prev.list : [] }) });
       const j = await r.json().catch(() => ({}));
       if (r.ok && Array.isArray(j.list) && j.list.length) list = j.list;
+      else reason = j.code === "no_key" ? "Aucune clé d'IA n'est installée sur le serveur." : j.error || "";
     } catch { /* repli ci-dessous */ }
     if (!list) {
-      note = "L'IA n'a pas répondu : voici des descriptions écrites sans IA, avec les définitions trouvées sur Google.";
+      // La vraie raison du refus (quota Gemini atteint, clé refusée, service indisponible…) est donnée par le serveur.
+      note = (reason || "L'IA n'a pas répondu.") + " Voici des descriptions écrites sans IA, avec les définitions trouvées sur Google.";
       try {
         const r = await fetch("/api/admin/descriptions", { method: "POST", headers, body: JSON.stringify({ titre, mode: "search" }) });
         const j = await r.json().catch(() => ({}));
