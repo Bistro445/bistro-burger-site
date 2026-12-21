@@ -1164,7 +1164,12 @@
         return;
       }
       const value = buildValue();
-      if (sign(value) === sign(fresh)) { say("px-pub-msg", "Le site affiche déjà exactement cela.", "ok"); return; }
+      if (sign(value) === sign(fresh)) {
+        // 21/12/2026 : site déjà à jour mais case Instagram cochée (test, ou story oubliée) : les stories partent quand même.
+        if (state.ig && state.ig.connected && $("px-ig").checked) { state.igPending = null; await sendStory("Le site affiche déjà exactement cela."); return; }
+        say("px-pub-msg", "Le site affiche déjà exactement cela.", "ok");
+        return;
+      }
       await apiSave(value);
       window.AdminDrafts.save(UNDO_KEY, { before: fresh, after: sign(value) });
       clearTimeout(draftTimer);
