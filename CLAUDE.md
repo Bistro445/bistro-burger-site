@@ -213,6 +213,8 @@ fichier public `data.generated.js`. Mise en service : exécuter **une seule fois
   commande. », puis coordonnées (WA_CONTACT : téléphone, adresse, site, Instagram, repris de pages/index.html). Modifiable à la main
   (gardé tant que le plat/prix ne change pas ; « Remettre le message d'origine »). **Envoi automatique vers une Chaîne WhatsApp impossible**
   (pas d'API officielle) : on copie et on colle ; ne jamais proposer d'outil non officiel (risque de bannir le numéro).
+  Le bloc est AU-DESSUS de la story (très haute : dessous, il passait inaperçu). Bouton **« Publier sur WhatsApp »** (publishWa) : prévu
+  mais PAS relié (demande du 21/12 : « qu'on reliera plus tard ») ; il n'envoie rien et renvoie vers « Copier ».
 - `/admin/#express` ouvre la rubrique ; `/admin/#express=<base64url de {plats, date, questions}>` l'ouvre préremplie (page
   Claude privée qui rédige le texte). Un lien ne publie jamais : il faut être connecté et cliquer sur « Publier ».
 

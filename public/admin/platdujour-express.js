@@ -185,14 +185,16 @@
     '<p class="dashboard-note" id="px-model-note"></p>' +
     '<div class="px-tabs" id="px-tabs" role="group" aria-label="Image affichée" hidden></div>' +
     '<div id="px-phrase-zone" hidden><label class="px-label" for="px-phrase">Phrase d\'annonce (facultatif)</label><input class="field" id="px-phrase" maxlength="34"></div>' +
+    // Message WhatsApp : juste sous les onglets d'images, AU-DESSUS de la story (très haute : en dessous, on ne le voyait pas).
+    '<div id="px-wa-zone" hidden><h3>Message WhatsApp</h3><label class="px-label" for="px-wa">Message de cette image (modifiable)</label>' +
+    '<textarea class="field" id="px-wa" rows="11" autocomplete="off" spellcheck="true"></textarea>' +
+    '<button type="button" class="btn-secondary px-btn" id="px-wa-copy">Copier le message WhatsApp</button>' +
+    '<button type="button" class="btn-primary px-btn" id="px-wa-publish">Publier sur WhatsApp</button>' +
+    '<button type="button" class="px-link" id="px-wa-reset">Remettre le message d\'origine</button>' +
+    '<div id="px-wa-msg" role="status" hidden></div></div>' +
     '<canvas id="px-story" width="1080" height="1920" role="img" aria-label="Visuel de story du plat sélectionné"></canvas>' +
     '<button type="button" class="btn-secondary px-btn" id="px-regen">Régénérer la story</button>' +
     '<button type="button" class="btn-secondary px-btn" id="px-download">Enregistrer les images</button>' +
-    '<div id="px-wa-zone" hidden><label class="px-label" for="px-wa">Message WhatsApp de cette image (modifiable)</label>' +
-    '<textarea class="field" id="px-wa" rows="13" autocomplete="off" spellcheck="true"></textarea>' +
-    '<button type="button" class="btn-secondary px-btn" id="px-wa-copy">Copier le message WhatsApp</button>' +
-    '<button type="button" class="px-link" id="px-wa-reset">Remettre le message d\'origine</button>' +
-    '<div id="px-wa-msg" role="status" hidden></div></div>' +
     '<label class="px-label" for="px-photo">Photo du plat (modèle Fond vert, facultatif)</label>' +
     '<input type="file" id="px-photo" accept="image/*">' +
     '<div id="px-img-msg" role="status" hidden></div></section>' +
@@ -492,6 +494,13 @@
     if (!ok) { ta.select(); try { ok = document.execCommand("copy"); } catch { ok = false; } }
     msg.hidden = false;
     msg.textContent = ok ? "Message copié. Collez-le dans la Chaîne WhatsApp avec l'image (« Enregistrer les images » pour l'avoir)." : "La copie a échoué : sélectionnez le texte et copiez-le à la main.";
+  }
+  // « Publier sur WhatsApp » : bouton prévu, pas encore relié (demande du 21/12/2026 : « qu'on reliera plus tard »).
+  // Rien n'est envoyé. Quand la liaison existera (API WhatsApp Business), c'est ici qu'on enverra waCur + l'image de la page.
+  function publishWa() {
+    const msg = $("px-wa-msg");
+    msg.hidden = false;
+    msg.textContent = "WhatsApp n'est pas encore relié : rien n'a été envoyé. En attendant, utilisez « Copier le message WhatsApp » puis collez-le dans la Chaîne avec l'image.";
   }
   function refresh() {
     state.plats.forEach((p, i) => {
@@ -1374,6 +1383,7 @@
       $("px-download").addEventListener("click", download);
       $("px-wa").addEventListener("input", () => { if (waCur) waEdits.set(waCur.p, { auto: waCur.auto, text: $("px-wa").value }); });
       $("px-wa-copy").addEventListener("click", copyWa);
+      $("px-wa-publish").addEventListener("click", publishWa);
       $("px-wa-reset").addEventListener("click", () => { if (waCur) waEdits.delete(waCur.p); renderWa(true); $("px-wa-msg").hidden = true; });
       $("px-regen").addEventListener("click", regenerate);
       $("px-chat-form").addEventListener("submit", sendChat);
