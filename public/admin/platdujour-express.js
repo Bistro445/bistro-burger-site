@@ -215,24 +215,24 @@
     const version = same ? prev.version + 1 : 0;
     gens.set(p, Object.assign({}, same ? prev : {}, { loading: true, error: "", titre, version }));
     updateGen(p);
-    let list = null, note = "";
+    // 21/12/2026 (choix du restaurant, Gemini étant capricieux) : descriptions SANS IA, avec une recherche Google automatique
+    // pour les éléments que le lexique ne connaît pas (le serveur renvoie les phrases de définition, le navigateur les assemble).
+    let web = [], note = "";
     try {
       const headers = Object.assign({ "Content-Type": "application/json" }, await window.adminAuth.authHeader());
-      const r = await fetch("/api/admin/descriptions", { method: "POST", headers, body: JSON.stringify({ titre, avoid: same && prev.ai ? prev.list : [] }) });
+      const r = await fetch("/api/admin/descriptions", { method: "POST", headers, body: JSON.stringify({ titre, mode: "search" }) });
       const j = await r.json().catch(() => ({}));
-      if (r.ok && Array.isArray(j.list) && j.list.length) list = j.list;
-      // Sans clé installée : descriptions gratuites, avec un mot pour dire que la recherche Google n'a pas pu se faire.
-      else if (j.code === "no_key") note = "Aucune clé Gemini n'est installée sur le serveur : voici des descriptions écrites sans IA, sans recherche Google.";
-      else note = (j.error || "L'IA n'a pas répondu.") + " Voici des descriptions écrites sans IA à la place.";
+      if (r.ok && Array.isArray(j.defs)) {
+        web = j.defs;
+        note = j.source === "google" ? "" : "Recherche Google indisponible : définitions cherchées sur Wikipédia à la place.";
+      } else note = "La recherche sur Google n'a pas répondu : voici les descriptions sans recherche.";
     } catch {
-      note = "L'IA n'a pas répondu. Voici des descriptions écrites sans IA à la place.";
+      note = "La recherche sur Google n'a pas répondu : voici les descriptions sans recherche.";
     }
     if (titre !== p.titre.trim()) return; // l'intitulé a changé pendant l'attente : on ne mélange pas
-    if (list) {
-      gens.set(p, { list, version, titre, ai: true });
-    } else if (window.PlatDescriptions) {
+    if (window.PlatDescriptions) {
       // Propositions sans étiquette (plus de « Simple / Soutenue / Détaillée » : demande du 09/12/2026).
-      gens.set(p, { list: window.PlatDescriptions.propose(p.titre, version), version, titre, note });
+      gens.set(p, { list: window.PlatDescriptions.propose(p.titre, version, web), version, titre, note });
     } else {
       gens.set(p, { error: "Les descriptions automatiques n'ont pas pu se charger. Rechargez la page, ou écrivez la description à la main." });
     }
@@ -242,7 +242,7 @@
     const g = gens.get(p) || {};
     const zone = el("div", { className: "px-gen", id: "px-gen" + i });
     if (g.error) zone.append(el("p", { className: "login-error", textContent: g.error }));
-    if (g.loading) zone.append(el("p", { className: "dashboard-note", textContent: "L'IA cherche le plat sur Google et écrit les descriptions… (quelques secondes)" }));
+    if (g.loading) zone.append(el("p", { className: "dashboard-note", textContent: "Recherche du plat sur Google… (quelques secondes)" }));
     if (g.note) zone.append(el("p", { className: "dashboard-note", textContent: g.note }));
     if (g.list && !g.loading) {
       zone.append(el("p", { className: "dashboard-note", textContent: "Cliquez sur celle qui vous plaît. Vous pourrez encore la modifier." }));

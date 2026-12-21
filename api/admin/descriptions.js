@@ -164,6 +164,37 @@ async function lookupSources(titre, geminiKey, userMsg) {
   return found.filter((f, i) => found.findIndex((g) => g.page === f.page) === i);
 }
 
+/* Définitions sans IA : pour chaque élément, la 1re phrase « X est … » trouvée dans les résultats Google (ou Wikipédia). */
+function pickSentence(term, text) {
+  const t = term.toLowerCase();
+  const sentences = String(text || "").replace(/\s+/g, " ").split(/(?<=[.!?])\s+/);
+  for (let s of sentences) {
+    s = s.trim();
+    if (s.length < 25 || s.length > 220 || /\.\.\.|…|\d|€|recette|minutes?|\bmin\b|cliquez|abonn|\?|!/i.test(s)) continue;
+    if (!/^[A-ZÀÂÇÉÈÊËÎÏÔÛÙÜŒ]/.test(s)) continue; // début de phrase coupé
+    if (!s.toLowerCase().includes(t)) continue;
+    if (!new RegExp("\\b(?:est|sont|désigne|se dit)\\b", "i").test(s)) continue;
+    if (BANNED.test(s)) continue;
+    // Phrase trop longue : on coupe à la 1re virgule après 60 caractères (la version complète doit tenir en 4 lignes).
+    if (s.length > 130) { const i = s.indexOf(", ", 60); if (i > 0) s = s.slice(0, i) + "."; }
+    return s.length <= 150 ? s.replace(/\.$/, "") + "." : null;
+  }
+  return null;
+}
+async function searchDefinitions(titre) {
+  const terms = heuristicTerms(titre).filter((t) => !SKIP.has(t)).slice(0, 4);
+  let source = "";
+  const have = (process.env.SERPER_API_KEY || process.env.GOOGLE_CSE_API_KEY || "").trim();
+  let res = await Promise.all(terms.map((t) => googleSnippets(t).catch(() => null)));
+  if (have && res.some(Boolean)) source = "google";
+  else { res = await Promise.all(terms.map((t) => wikiSummary(t).catch(() => null))); source = "wikipedia"; }
+  const defs = terms.map((term, i) => {
+    const s = res[i] && pickSentence(term, res[i].text);
+    return s ? { term, sentence: s, page: res[i].page } : null;
+  }).filter(Boolean);
+  return { defs, source };
+}
+
 /* ---------- Gemini (Google AI Studio) ---------- */
 async function askGemini(key, userMsg, meta) {
   const url = "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(GEMINI_MODEL) + ":generateContent";
@@ -266,10 +297,6 @@ module.exports = async (req, res) => {
     ["gemini", (process.env.GEMINI_API_KEY || "").trim(), askGemini, GEMINI_MODEL],
     ["openai", (process.env.OPENAI_API_KEY || "").trim(), askOpenAI, OPENAI_MODEL],
   ].filter((p) => p[1]);
-  if (!providers.length) {
-    res.status(503).json({ error: "Aucune clé d'IA n'est installée sur le serveur.", code: "no_key" });
-    return;
-  }
   const body = typeof req.body === "string" ? (() => { try { return JSON.parse(req.body); } catch { return {}; } })() : req.body || {};
   const titre = String(body.titre || "").replace(/\s+/g, " ").trim().slice(0, 200);
   if (titre.length < 3) {
@@ -278,6 +305,22 @@ module.exports = async (req, res) => {
   }
   if (tooMany(user.id)) {
     res.status(429).json({ error: "Beaucoup de demandes cette heure-ci. Réessayez un peu plus tard." });
+    return;
+  }
+  // Mode « search » (21/12/2026, choix du restaurant : descriptions SANS IA + recherche Google) : le serveur ne renvoie que les
+  // phrases de définition trouvées sur Google pour chaque élément du plat ; le navigateur les assemble (platdujour-descriptions.js).
+  if (body.mode === "search") {
+    try {
+      const defs = await searchDefinitions(titre);
+      res.status(200).json({ defs: defs.defs, source: defs.source });
+    } catch (e) {
+      console.error("[descriptions] recherche : " + e.message);
+      res.status(200).json({ defs: [], source: "" });
+    }
+    return;
+  }
+  if (!providers.length) {
+    res.status(503).json({ error: "Aucune clé d'IA n'est installée sur le serveur.", code: "no_key" });
     return;
   }
   const avoid = (Array.isArray(body.avoid) ? body.avoid : []).map((s) => String(s).slice(0, 600)).slice(0, 6);

@@ -233,7 +233,9 @@ window.PlatDescriptions = (() => {
   // version : 0, 1, 2… chaque relance change de tournure. Renvoie jusqu'à 3 descriptions différentes (tableau),
   // de la plus courte à la plus complète. Demande du 09/12/2026 : la description décrit le plat et son contenu, rien
   // d'autre (pas de « Au menu du jour : », « nous vous proposons », « Bon à savoir : »…) et pas d'étiquette au-dessus.
-  function propose(title, version) {
+  // web (facultatif) : phrases de définition trouvées sur Google pour les éléments que le lexique ne connaît pas
+  // ([{ term, sentence }], fournies par /api/admin/descriptions en mode « search » : descriptions sans IA + recherche Google).
+  function propose(title, version, web) {
     const v = version || 0;
     const parts = split(title);
     let { main, sauce } = parts;
@@ -259,6 +261,11 @@ window.PlatDescriptions = (() => {
     const s1 = joinList(sides.map(indef));
     const all = [uneSauce, s1].filter(Boolean).join(" et ");
 
+    // Définitions web : seulement pour les éléments que le lexique ne connaît pas déjà.
+    const lexSeen = findLex(title).map((f) => plain(f.slice));
+    const webAll = (Array.isArray(web) ? web : []).filter((w) => w && w.sentence && w.term && !lexSeen.some((s) => s.includes(plain(w.term)) || plain(w.term).includes(s)));
+    const webMain = webAll.find((w) => plain(main).includes(plain(w.term))) || null;
+    const webExtra = webAll.filter((w) => w !== webMain).map((w) => w.sentence);
     // 1. Le plat : définition du LEX (« L'échine de porc est… ») + ce que l'intitulé ajoute (« Elle est préparée au caramel. »).
     const lexMain = findLex(main);
     const head = lexMain.find((f) => f.at === 0 && defOf(f)) || (lexMain[0] && !definition(main) && defOf(lexMain[0]) ? lexMain[0] : null);
@@ -280,6 +287,8 @@ window.PlatDescriptions = (() => {
       const d = definition(main);
       platText = d ? m + " : " + lower(d) + "." : dot(m);
       extras = lexMain.map(sentence);
+      // Plat inconnu du lexique : la définition trouvée sur Google pour son nom remplace la simple répétition du titre.
+      if (!d && !lexMain.length && webMain) platText = webMain.sentence;
     }
     // 2. La sauce, et ce qu'est son produit (« La soubressade est une charcuterie au paprika, à tartiner. »).
     const sauceText = sauce ? " Le tout est nappé d'" + uneSauce + "." : "";
@@ -300,7 +309,7 @@ window.PlatDescriptions = (() => {
     const medium = platText + sauceText + sidesShort;
     // Version complète : les définitions en plus (sauce, produits cités) seulement tant que le texte reste court.
     let complete = platText + sauceText + sidesFull;
-    sauceDefs.concat(extras).filter(Boolean).forEach((x) => { if ((complete + " " + x).length <= MAX) complete += " " + x; });
+    sauceDefs.concat(extras, webExtra).filter(Boolean).forEach((x) => { if ((complete + " " + x).length <= MAX) complete += " " + x; });
     const short = sauce || s1
       ? [m + withSauce + (s1 ? ", avec " + s1 : ""), m + (all ? ", avec " + all : ""), m + withSauce + (s1 ? ". En accompagnement : " + s1 : "")][v % 3]
       : platText;
