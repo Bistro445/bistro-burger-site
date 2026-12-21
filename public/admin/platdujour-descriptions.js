@@ -201,7 +201,8 @@ window.PlatDescriptions = (() => {
   // on ne garde que le début de la définition, jusqu'à la 1re virgule (« un morceau prélevé dans le cou du porc »).
   const shortDef = (f) => defOf(f).split(", ")[0];
   const sentence = (f) => (defOf(f) ? cap(article(f) + lower(f.slice)) + (f.pl ? " sont " : " est ") + shortDef(f) + "." : "");
-  const MAX = 200;
+  // 4 lignes au plus sur la story pour la version la plus complète (demande du 21/12/2026 ; ≈ 45 caractères par ligne).
+  const MAX = 170;
 
   // Définition du plat principal (cherchée dans le plat seul, pas dans la garniture), ou "".
   function definition(main) {

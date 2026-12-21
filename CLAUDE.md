@@ -139,7 +139,11 @@ fichier public `data.generated.js`. Mise en service : exécuter **une seule fois
   d'abord `api/admin/descriptions.js` : **Gemini** (Google, formule gratuite, clé `GEMINI_API_KEY`, modèle `GEMINI_MODEL`, par défaut
   `gemini-flash-latest`) essayé en premier, puis **ChatGPT** (`OPENAI_API_KEY`, `OPENAI_MODEL`, par défaut `gpt-5.4-mini`). Clés dans
   Hostinger, **jamais dans le code ni le chat**. 3 propositions (courte, moyenne, complète) sur le modèle de la description
-  écrite par le restaurant pour l'Échine de porc ; mots interdits filtrés par le serveur ; 40 demandes/heure par compte. Sans clé
+  écrite par le restaurant pour l'Échine de porc ; mots interdits filtrés par le serveur ; 40 demandes/heure par compte.
+  **21/12/2026 (demande du restaurant)** : l'IA cherche TOUJOURS sur Google ce qu'est chaque élément du plat avant d'écrire
+  (Gemini : outil `google_search`, gratuit dans la limite d'un quota par jour ; ChatGPT : API Responses + `web_search`), sans
+  reprendre les recettes trouvées en ligne ; **la version la plus complète tient en 4 lignes sur la story** (180 caractères demandés,
+  au-delà de 190 écartées ; descriptions sans IA : MAX = 170). Sans clé, l'admin le dit (« Recherche Google impossible… »). Sans clé
   (`code: "no_key"`) ou en cas d'erreur : repli automatique sur les descriptions sans IA ci-dessous.
 - Descriptions sans IA (repli, gratuites) : **lexique LEX** (10/12/2026, une centaine de morceaux, poissons, accompagnements, sauces,
   fromages, définis comme « L'échine de porc est un morceau prélevé dans le cou du porc… » / « …accompagné de riz basmati, une variété

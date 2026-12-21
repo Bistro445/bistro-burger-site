@@ -220,8 +220,9 @@
       const r = await fetch("/api/admin/descriptions", { method: "POST", headers, body: JSON.stringify({ titre, avoid: same && prev.ai ? prev.list : [] }) });
       const j = await r.json().catch(() => ({}));
       if (r.ok && Array.isArray(j.list) && j.list.length) list = j.list;
-      // Sans clé installée : descriptions gratuites, sans message d'erreur.
-      else if (j.code !== "no_key") note = (j.error || "L'IA n'a pas répondu.") + " Voici des descriptions écrites sans IA à la place.";
+      // Sans clé installée : descriptions gratuites, avec un mot pour dire que la recherche Google n'a pas pu se faire.
+      else if (j.code === "no_key") note = "Recherche Google impossible : aucune clé Gemini n'est installée sur le serveur. Voici des descriptions écrites sans IA.";
+      else note = (j.error || "L'IA n'a pas répondu.") + " Voici des descriptions écrites sans IA à la place.";
     } catch {
       note = "L'IA n'a pas répondu. Voici des descriptions écrites sans IA à la place.";
     }
@@ -240,7 +241,7 @@
     const g = gens.get(p) || {};
     const zone = el("div", { className: "px-gen", id: "px-gen" + i });
     if (g.error) zone.append(el("p", { className: "login-error", textContent: g.error }));
-    if (g.loading) zone.append(el("p", { className: "dashboard-note", textContent: "L'IA écrit les descriptions… (quelques secondes)" }));
+    if (g.loading) zone.append(el("p", { className: "dashboard-note", textContent: "L'IA cherche le plat sur Google et écrit les descriptions… (quelques secondes)" }));
     if (g.note) zone.append(el("p", { className: "dashboard-note", textContent: g.note }));
     if (g.list && !g.loading) {
       zone.append(el("p", { className: "dashboard-note", textContent: "Cliquez sur celle qui vous plaît. Vous pourrez encore la modifier." }));

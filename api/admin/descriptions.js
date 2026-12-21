@@ -10,6 +10,9 @@
 // descriptions gratuites écrites sans IA (public/admin/platdujour-descriptions.js). Appels HTTP directs (fetch de Node ≥ 20) :
 // aucun module à ajouter (package-lock.json ne peut pas être mis à jour sur le PC de travail).
 // Règle du site (CLAUDE.md) : ne rien inventer (ingrédient, origine, « fait maison », allergène).
+// 21/12/2026 (demande du restaurant) : l'IA cherche TOUJOURS sur Google ce qu'est chaque élément du plat avant d'écrire
+// (Gemini : outil google_search ; ChatGPT : outil web_search de l'API Responses), et la version la plus complète tient
+// en 4 lignes au plus sur la story (≈ 180 caractères ; MAX_CHARS).
 const { createClient } = require("@supabase/supabase-js");
 
 const GEMINI_MODEL = (process.env.GEMINI_MODEL || "gemini-flash-latest").trim();
@@ -63,9 +66,19 @@ const SYSTEM = [
   "Intitulé : " + EXEMPLE_TITRE,
   "Description : " + EXEMPLE_TEXTE,
   "",
-  "Réponds avec trois versions : « courte » (une phrase, 25 mots au plus), « moyenne » (deux phrases, 45 mots au plus) et " +
-    "« complete » (deux ou trois phrases, 70 mots au plus, au niveau de l'exemple : chaque élément de l'intitulé expliqué).",
+  "Recherche : avant d'écrire, cherche TOUJOURS sur Google ce qu'est chaque élément de l'intitulé (morceau, préparation, sauce,",
+  "garniture, accompagnement) pour que la description soit juste. Sers-toi de la recherche seulement pour expliquer ce qu'EST",
+  "chaque élément (sa définition), jamais pour ajouter ce que contiendrait une recette trouvée en ligne (farce, épices, cuisson…) :",
+  "la recette du restaurant n'est pas celle d'internet. Si la recherche ne confirme pas une information, ne l'écris pas.",
+  "",
+  "Longueur (la description s'affiche sur une story, environ 45 caractères par ligne, 4 lignes au plus) :",
+  "« courte » : une phrase, 80 caractères au plus ; « moyenne » : une ou deux phrases, 130 caractères au plus ;",
+  "« complete » : deux phrases, " + 180 + " caractères au plus (espaces compris), la plus précise des trois.",
+  "",
+  'Réponds uniquement avec un objet JSON, sans texte autour : {"courte": "…", "moyenne": "…", "complete": "…"}.',
 ].join("\n");
+// 4 lignes au plus sur la story (Carte crème : 33 px sur 814 px ≈ 45 caractères par ligne). Marge de 10 caractères.
+const MAX_CHARS = 190;
 
 const KEYS = ["courte", "moyenne", "complete"];
 const SCHEMA = {
@@ -90,14 +103,13 @@ async function post(url, headers, payload) {
 /* ---------- Gemini (Google AI Studio) ---------- */
 async function askGemini(key, userMsg) {
   const url = "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(GEMINI_MODEL) + ":generateContent";
+  // Recherche Google intégrée à Gemini (« grounding ») : incluse dans la formule gratuite, dans la limite d'un quota par jour.
+  // Le format JSON imposé n'est pas accepté avec cet outil : le JSON est demandé dans la consigne et relu par toList().
   const { r, data } = await post(url, { "x-goog-api-key": key }, {
     systemInstruction: { parts: [{ text: SYSTEM }] },
     contents: [{ role: "user", parts: [{ text: userMsg }] }],
-    generationConfig: {
-      responseMimeType: "application/json",
-      responseSchema: { type: "OBJECT", properties: Object.fromEntries(KEYS.map((k) => [k, { type: "STRING" }])), required: KEYS, propertyOrdering: KEYS },
-      temperature: 0.7,
-    },
+    tools: [{ google_search: {} }],
+    generationConfig: { temperature: 0.6 },
   });
   if (!r.ok) {
     const e = (data && data.error) || {};
@@ -115,19 +127,22 @@ async function askGemini(key, userMsg) {
 }
 
 /* ---------- OpenAI (ChatGPT) ---------- */
+// API Responses + outil web_search : ChatGPT cherche sur le web avant d'écrire (21/12/2026).
 async function askOpenAI(key, userMsg) {
   const payload = {
     model: OPENAI_MODEL,
-    messages: [{ role: "system", content: SYSTEM }, { role: "user", content: userMsg }],
-    response_format: { type: "json_schema", json_schema: { name: "descriptions", strict: true, schema: SCHEMA } },
-    reasoning_effort: "low",
-    max_completion_tokens: 3000,
+    instructions: SYSTEM,
+    input: userMsg,
+    tools: [{ type: "web_search" }],
+    text: { format: { type: "json_schema", name: "descriptions", strict: true, schema: SCHEMA } },
+    reasoning: { effort: "low" },
+    max_output_tokens: 4000,
   };
-  let { r, data } = await post("https://api.openai.com/v1/chat/completions", { authorization: "Bearer " + key }, payload);
+  let { r, data } = await post("https://api.openai.com/v1/responses", { authorization: "Bearer " + key }, payload);
   // Modèle sans réglage de réflexion (OPENAI_MODEL changé) : on relance sans ce paramètre.
-  if (r.status === 400 && /reasoning_effort/i.test(JSON.stringify(data && data.error))) {
-    delete payload.reasoning_effort;
-    ({ r, data } = await post("https://api.openai.com/v1/chat/completions", { authorization: "Bearer " + key }, payload));
+  if (r.status === 400 && /reasoning/i.test(JSON.stringify(data && data.error))) {
+    delete payload.reasoning;
+    ({ r, data } = await post("https://api.openai.com/v1/responses", { authorization: "Bearer " + key }, payload));
   }
   if (!r.ok) {
     const e = (data && data.error) || {};
@@ -140,20 +155,26 @@ async function askOpenAI(key, userMsg) {
     if (r.status >= 500) throw new Fail("Le service ChatGPT est momentanément indisponible. Réessayez dans une minute.");
     throw new Fail("ChatGPT n'a pas pu écrire les descriptions.");
   }
-  const msg = data && data.choices && data.choices[0] && data.choices[0].message;
-  if (!msg || msg.refusal) throw new Fail("ChatGPT n'a pas voulu écrire de description pour cet intitulé.", "refusal");
-  return msg.content || "";
+  const parts = ((data && data.output) || []).filter((o) => o.type === "message").flatMap((o) => o.content || []);
+  if (parts.some((c) => c.type === "refusal")) throw new Fail("ChatGPT n'a pas voulu écrire de description pour cet intitulé.", "refusal");
+  const text = parts.filter((c) => c.type === "output_text").map((c) => c.text || "").join("");
+  if (!text) throw new Fail("ChatGPT n'a pas pu écrire les descriptions.");
+  return text;
 }
 
 // Texte JSON du modèle → propositions propres et conformes aux règles du site.
 function toList(text, titre) {
   let out;
-  try { out = JSON.parse(String(text).replace(/^```(?:json)?\s*|\s*```$/g, "")); } catch { throw new Fail("La réponse de l'IA était incomplète."); }
-  const clean = (s) => String(s || "").replace(/^["«\s]+|["»\s]+$/g, "").replace(/\s+/g, " ").replace(/ ([:;])/g, " $1").trim();
+  // Avec la recherche, le modèle peut entourer le JSON de texte ou de ``` : on garde le premier objet { … }.
+  const raw = String(text || "");
+  const a = raw.indexOf("{"), b = raw.lastIndexOf("}");
+  try { out = JSON.parse(a >= 0 && b > a ? raw.slice(a, b + 1) : raw); } catch { throw new Fail("La réponse de l'IA était incomplète."); }
+  // Les renvois aux sources ([1], [2]…) ajoutés par la recherche sont retirés.
+  const clean = (s) => String(s || "").replace(/\s*\[\d+(?:[,\s]+\d+)*\]/g, "").replace(/^["«\s]+|["»\s]+$/g, "").replace(/\s+/g, " ").replace(/ ([:;])/g, " $1").trim();
   // Un mot « interdit » est accepté s'il figure dans l'intitulé écrit par le restaurant (ex. « sauce maison »).
   const lowTitre = titre.toLowerCase();
   const breaks = (t) => (t.match(new RegExp(BANNED.source, "gi")) || []).some((w) => !lowTitre.includes(w.toLowerCase()));
-  const list = KEYS.map((k) => clean(out && out[k])).filter((t, i, a) => t.length > 10 && !breaks(t) && a.indexOf(t) === i);
+  const list = KEYS.map((k) => clean(out && out[k])).filter((t, i, a) => t.length > 10 && t.length <= MAX_CHARS && !breaks(t) && a.indexOf(t) === i);
   if (!list.length) throw new Fail("Les propositions de l'IA ne respectaient pas les règles du site.");
   return list;
 }
