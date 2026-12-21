@@ -384,6 +384,8 @@ if (require.main === module) {
   // Connexion Instagram : renouvellement de la clé (au plus une fois par jour) et ménage des images de story.
   setTimeout(instagram.maintain, 60 * 1000).unref();
   setInterval(instagram.maintain, 24 * 3600 * 1000).unref();
+  // SEO automatique (21/12/2026) : contrôle technique de nuit du site public (lib/seoAuto.js). SEO_AUTO=off pour couper.
+  require("./lib/seoAuto").start();
 }
 
 module.exports = app;

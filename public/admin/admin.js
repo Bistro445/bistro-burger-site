@@ -128,6 +128,7 @@ window.AdminDrafts = (() => {
     { key: "popup", title: "Pop-up promo", editor: () => window.PopupEditor },
     { key: "annonces", title: "Annonces", editor: () => window.AnnoncesEditor },
     { key: "blog", title: "Blog", editor: () => window.BlogEditor },
+    { key: "seoauto", title: "SEO automatique", editor: () => window.SeoAutoEditor },
     { key: "commandes", title: "Commandes", editor: () => window.CommandesEditor },
     { key: "reservations-clients", title: "Réservations reçues", editor: () => window.ReservationsClientsEditor },
     { key: "demandes", title: "Demandes et clics Noël", editor: () => window.DemandesEditor },

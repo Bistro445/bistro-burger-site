@@ -1,0 +1,63 @@
+// API protégée de la rubrique admin « SEO automatique » (ajoutée le 21/12/2026).
+// GET : derniers contrôles techniques + état du moteur. POST { action: "run" } : lance un contrôle maintenant
+// (en arrière-plan : le contrôle dure environ une minute ; l'admin interroge ensuite l'état toutes les 3 secondes).
+const { createClient } = require("@supabase/supabase-js");
+const seoAuto = require("../../lib/seoAuto");
+
+const SUPABASE_URL = process.env.SUPABASE_URL;
+const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
+let lastManual = 0;
+
+async function requireUser(req) {
+  const auth = req.headers.authorization || "";
+  const token = auth.startsWith("Bearer ") ? auth.slice(7) : null;
+  if (!token) return null;
+  const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } });
+  const { data, error } = await supabase.auth.getUser(token);
+  if (error || !data.user) return null;
+  return data.user;
+}
+
+module.exports = async (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
+    res.status(500).json({ error: "Configuration serveur manquante." });
+    return;
+  }
+  const user = await requireUser(req);
+  if (!user) {
+    res.status(401).json({ error: "Non authentifié." });
+    return;
+  }
+
+  if (req.method === "POST") {
+    const action = req.body && req.body.action;
+    if (action !== "run") {
+      res.status(400).json({ error: "Action inconnue." });
+      return;
+    }
+    if (seoAuto.getState().running) {
+      res.status(202).json({ started: false, running: true });
+      return;
+    }
+    if (Date.now() - lastManual < 60 * 1000) {
+      res.status(429).json({ error: "Un contrôle vient d'être lancé : patientez une minute." });
+      return;
+    }
+    lastManual = Date.now();
+    seoAuto.runNow({ force: true }).catch(() => {});
+    res.status(202).json({ started: true, running: true });
+    return;
+  }
+
+  if (req.method !== "GET") {
+    res.status(405).json({ error: "Méthode non autorisée." });
+    return;
+  }
+  const rows = await seoAuto.readRuns(20);
+  res.status(200).json({
+    engine: seoAuto.getState(),
+    latest: rows[0] || null,
+    history: rows.map(seoAuto.summaryOf),
+  });
+};
