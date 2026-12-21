@@ -218,6 +218,23 @@ fichier public `data.generated.js`. Mise en service : exécuter **une seule fois
 - `/admin/#express` ouvre la rubrique ; `/admin/#express=<base64url de {plats, date, questions}>` l'ouvre préremplie (page
   Claude privée qui rédige le texte). Un lien ne publie jamais : il faut être connecté et cliquer sur « Publier ».
 
+## SEO automatique (ajouté le 21/12/2026, demande du restaurant : « un véritable système H24 »)
+Décisions du 21/12/2026 : **brouillons à valider** (rien n'est publié ni modifié sans clic de l'admin), priorités = articles de blog,
+santé technique, visibilité IA, position Google ; **gratuit uniquement** (Serper, Gemini 20 demandes/jour, Search Console, PageSpeed).
+Plan en 5 phases ; seule la **phase 1 est faite** :
+- **Phase 1 – contrôle technique de nuit** : `lib/seoAuto.js` (planificateur lancé par server.js ; au démarrage + toutes les 30 min il vérifie
+  si un contrôle est dû : un par nuit vers 4 h Paris, rattrapage après arrêt ; `SEO_AUTO=off` coupe tout). Le serveur visite les pages du
+  sitemap : code, titre, description, canonique, H1, JSON-LD, noindex, images sans alt, liens internes cassés, plat du jour lisible (accueil,
+  llms.txt), robots.txt, /healthz, et PageSpeed mobile 1 fois par semaine (limite gratuite sans clé : `PAGESPEED_API_KEY` facultative et gratuite).
+  Score = 100 − 15 par problème − 3 par point à améliorer. E-mail aux admins seulement pour les NOUVEAUX problèmes. **Il ne modifie rien.**
+  Admin : rubrique « SEO automatique » (public/admin/seo-auto.js, api/admin/seo-auto.js : GET état, POST {action:"run"} en arrière-plan).
+  Historique dans la table `seo_runs` (scripts/seo-auto.sql, **à exécuter une fois**, avec les droits service_role) ; sans elle, en mémoire.
+- À faire ensuite : phase 2 brouillons d'articles hebdomadaires (Serper + Gemini, données du site seulement, filtres anti-invention, bouton Valider
+  → clé `blog`, puis ping IndexNow) ; phase 3 suivi Google (positions Serper, Search Console via compte de service Google) ; phase 4 visibilité IA
+  (questions hebdomadaires, citation du restaurant) ; phase 5 ajustements proposés (titres, descriptions, FAQ, maillage) appliqués sur clic.
+  Les brouillons ne vont JAMAIS dans `site_content` (recopié dans data.generated.js public) : table dédiée.
+- Points relevés le 21/12 (non corrigés) : titre de l'accueil à 69 caractères, description de /noel à 220.
+
 ## Déploiement
 Hébergeur : Hostinger (application Node.js), déploiement depuis GitHub. **Aucun environnement de test en
 ligne** : tout `push` sur la branche déployée part en production après un redéploiement.
