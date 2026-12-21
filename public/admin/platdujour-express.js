@@ -154,7 +154,7 @@
     '<button type="button" class="back-btn" id="px-back">‹ Retour</button>' +
     "<h1>Plat du jour express</h1>" +
     '<p class="dashboard-note px-lead">Trois étapes : écrivez le plat du jour, ajoutez vos suggestions, puis publiez. La story et le message WhatsApp se font tout seuls.</p>' +
-    '<div class="px-layout" id="px-layout" role="group" aria-label="Largeur des cartes"><span>Largeur des cartes</span>' +
+    '<div class="px-layout" id="px-layout" role="group" aria-label="Largeur des panneaux"><span>Largeur des panneaux</span>' +
     '<button type="button" data-w="eq">Équilibrée</button><button type="button" data-w="form">Formulaire large</button><button type="button" data-w="prev">Aperçu large</button></div>' +
     '<div class="px-grid" id="px-grid"><div class="px-work">' +
     '<div id="px-msg" role="status" hidden></div>' +
@@ -1421,7 +1421,7 @@
       $("px-wa").addEventListener("input", () => { if (waCur) waEdits.set(waCur.p, { auto: waCur.auto, text: $("px-wa").value }); });
       $("px-wa-copy").addEventListener("click", copyWa);
       $("px-wa-publish").addEventListener("click", publishWa);
-      // Largeur des cartes (21/12/2026) : équilibrée, formulaire large ou aperçu large ; le choix est gardé dans ce navigateur.
+      // Largeur des panneaux (21/12/2026) : équilibrée, formulaire large ou aperçu large ; le choix est gardé dans ce navigateur.
       const LAYOUT_KEY = "px-largeur";
       const setLayout = (w) => {
         const grid = $("px-grid");
