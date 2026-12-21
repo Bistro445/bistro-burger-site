@@ -204,6 +204,9 @@ fichier public `data.generated.js`. Mise en service : exécuter **une seule fois
   ~212 caractères ; graph.facebook.com, n'expire pas, pas de renouvellement). Champ de l'admin = zone de texte sans remplissage automatique :
   app « Bistro Burger Stories » (portefeuille business bistroburger_gardanne), utilisateur système « StoriesSite » avec accès
   Contenu à la page « Bistro Burger Gardanne » et au compte Instagram ; le compte Instagram est trouvé via `/me/accounts`.
+  **Choix des stories (21/12/2026, demande du restaurant)** : plus d'envoi automatique de tout. Une case par image (plat du jour,
+  suggestions), **aucune cochée au départ** ; « Publier » met le site à jour et n'envoie sur Instagram que les images cochées ;
+  le bouton **« Publier sur Instagram »**, sous « Publier », envoie les images cochées seules (sans toucher au site). Rien ne part sans case cochée.
 - `/admin/#express` ouvre la rubrique ; `/admin/#express=<base64url de {plats, date, questions}>` l'ouvre préremplie (page
   Claude privée qui rédige le texte). Un lien ne publie jamais : il faut être connecté et cliquer sur « Publier ».
 

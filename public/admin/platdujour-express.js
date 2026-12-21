@@ -161,8 +161,9 @@
     '<section class="px-block"><h2>Suggestions</h2><div id="px-sug-list"></div>' +
     '<button type="button" class="btn-secondary px-btn" id="px-add-sug">+ Ajouter une suggestion</button></section>' +
     "<section>" +
-    '<label class="px-check" id="px-ig-zone" hidden><input type="checkbox" id="px-ig" checked><span id="px-ig-text"></span></label>' +
+    '<div id="px-ig-zone" hidden><p class="px-label" id="px-ig-text"></p><div id="px-ig-list"></div></div>' +
     '<button type="button" class="btn-primary px-btn" id="px-publish">Publier</button>' +
+    '<button type="button" class="btn-secondary px-btn" id="px-ig-only" hidden>Publier sur Instagram</button>' +
     '<div id="px-pub-msg" role="status" hidden></div>' +
     '<button type="button" class="btn-secondary px-btn" id="px-ig-retry" hidden>Publier la story sur Instagram</button>' +
     '<button type="button" class="btn-secondary px-btn" id="px-share" hidden>Partager l\'image affichée</button>' +
@@ -437,6 +438,7 @@
       renderTabs();
       draw();
     })));
+    renderIgPick();
     $("px-model-note").textContent = MODEL_NOTES[state.model] || "";
     $("px-phrase-zone").hidden = state.model !== "annonce";
     $("px-phrase").placeholder = autoPhrase();
@@ -799,12 +801,12 @@
   function renderIg() {
     const ig = state.ig || {};
     const name = ig.username ? "@" + ig.username : "le compte Instagram";
-    $("px-ig-zone").hidden = !ig.connected;
-    $("px-ig-text").textContent = "Publier aussi la story sur Instagram (" + name + ")";
+    $("px-ig-text").textContent = "Stories à envoyer sur Instagram (" + name + ") : cochez celles que vous voulez";
+    renderIgPick();
     $("px-ig-form").hidden = !!ig.connected;
     $("px-ig-disconnect").hidden = !ig.connected;
     $("px-ig-state").textContent = ig.connected
-      ? "Relié à " + name + ". Au moment de « Publier », la story part aussi sur Instagram."
+      ? "Relié à " + name + ". Cochez les images voulues : « Publier » les envoie en même temps que le site, « Publier sur Instagram » les envoie seules. Rien ne part sans case cochée."
       : ig.expired
         ? "La connexion a expiré (plus de 60 jours sans publication). Générez une nouvelle clé chez Meta et collez-la ci-dessous."
         : ig.unavailable || "Pas encore relié. À faire une seule fois :";
@@ -843,11 +845,14 @@
   }
   // Instagram n'accepte que le JPEG.
   // Une story par image (plat du jour, puis suggestions). En cas d'échec, « réessayer » ne renvoie que celles qui manquent.
+  // 21/12/2026 : on n'envoie que les images COCHÉES (igSelected), jamais tout automatiquement.
   async function sendStory(before) {
     $("px-ig-retry").hidden = true;
     const lead = before ? before + " " : "";
-    const todo = state.igPending || sections().map((s, k) => k);
-    say("px-pub-msg", lead + "Envoi " + (todo.length > 1 ? "des stories" : "de la story") + " sur Instagram…");
+    const todo = state.igPending || igSelected();
+    if (!todo.length) { say("px-pub-msg", lead + "Aucune image n'est cochée pour Instagram.", "error"); return false; }
+    say("px-pub-msg", lead + "Envoi " + (todo.length > 1 ? "des " + todo.length + " stories" : "de la story") + " sur Instagram…");
+    setIgBusy(true);
     try {
       await assetsReady();
       const canvas = el("canvas", { width: W, height: H });
@@ -864,7 +869,35 @@
       $("px-ig-retry").hidden = false;
       say("px-pub-msg", lead + "La story n'est pas partie sur Instagram. " + err.message, "error");
       return false;
+    } finally {
+      setIgBusy(false);
     }
+  }
+  // Choix des images à envoyer sur Instagram : une case par image (plat du jour, suggestions), aucune cochée au départ.
+  const igSel = new Set();
+  const igSelected = () => sections().map((s, k) => (igSel.has(s.label) ? k : -1)).filter((k) => k >= 0);
+  function setIgBusy(busy) {
+    ["px-ig-only", "px-publish"].forEach((id) => { if ($(id)) $(id).disabled = busy; });
+  }
+  function renderIgPick() {
+    const connected = !!(state.ig && state.ig.connected);
+    $("px-ig-zone").hidden = !connected;
+    $("px-ig-only").hidden = !connected;
+    if (!connected) return;
+    const secs = sections();
+    // Une image qui n'existe plus ne reste pas cochée.
+    [...igSel].forEach((l) => { if (!secs.some((s) => s.label === l)) igSel.delete(l); });
+    $("px-ig-list").replaceChildren(...secs.map((s) => {
+      const cb = el("input", { type: "checkbox", checked: igSel.has(s.label) });
+      cb.addEventListener("change", () => {
+        if (cb.checked) igSel.add(s.label); else igSel.delete(s.label);
+        state.igPending = null;
+        renderIgPick();
+      });
+      return el("label", { className: "px-check" }, cb, el("span", { textContent: s.label + " : " + (s.dishes[0].titre.trim().slice(0, 60)) }));
+    }));
+    const n = igSelected().length;
+    $("px-ig-only").textContent = n ? "Publier sur Instagram (" + n + (n > 1 ? " stories)" : " story)") : "Publier sur Instagram";
   }
   const fileName = (k) => "Story " + (sections()[k] ? sections()[k].label.toLowerCase() : "plat du jour") + " " + today() + ".png";
   async function storyFile() {
@@ -1166,7 +1199,7 @@
       const value = buildValue();
       if (sign(value) === sign(fresh)) {
         // 21/12/2026 : site déjà à jour mais case Instagram cochée (test, ou story oubliée) : les stories partent quand même.
-        if (state.ig && state.ig.connected && $("px-ig").checked) { state.igPending = null; await sendStory("Le site affiche déjà exactement cela."); return; }
+        if (state.ig && state.ig.connected && igSelected().length) { state.igPending = null; await sendStory("Le site affiche déjà exactement cela."); return; }
         say("px-pub-msg", "Le site affiche déjà exactement cela.", "ok");
         return;
       }
@@ -1181,12 +1214,12 @@
       const seen = await publicShows(value);
       const done = seen ? "C'est en ligne : la page d'accueil affiche déjà le nouveau plat." : "C'est enregistré. La page d'accueil l'affichera d'ici une minute.";
       // Compte Instagram relié et case cochée : la story part aussi sur Instagram.
-      if (state.ig && state.ig.connected && $("px-ig").checked) {
+      if (state.ig && state.ig.connected && igSelected().length) {
         state.igPending = null;
         await sendStory(done);
         return;
       }
-      say("px-pub-msg", done + (sections().length > 1 ? " Les " + sections().length + " images de story sont prêtes (une par plat)." : " La story est prête."), "ok");
+      say("px-pub-msg", done + (sections().length > 1 ? " Les " + sections().length + " images de story sont prêtes (une par plat)." : " La story est prête.") + (state.ig && state.ig.connected ? " Rien n'est parti sur Instagram (aucune case cochée)." : ""), "ok");
       // Sur téléphone, le menu de partage s'ouvre tout seul ; si le téléphone le refuse, le bouton reste là.
       if (stories) navigator.share({ files: stories }).catch(() => {});
     } catch (err) {
@@ -1300,6 +1333,10 @@
       chatSay("bot", "Dites-moi ce qu'il faut changer, par exemple « prix 17 », « génère les descriptions », « fond vert » ou « autre présentation ». « Annule » revient en arrière.");
       $("px-ig-connect").addEventListener("click", connectIg);
       $("px-ig-disconnect").addEventListener("click", disconnectIg);
+      $("px-ig-only").addEventListener("click", async () => {
+        state.igPending = null;
+        await sendStory("");
+      });
       $("px-ig-retry").addEventListener("click", async () => {
         $("px-ig-retry").disabled = true;
         await sendStory("");
