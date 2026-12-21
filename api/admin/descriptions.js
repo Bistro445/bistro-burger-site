@@ -95,13 +95,13 @@ class Fail extends Error {
   constructor(message, code) { super(message); this.code = code || "api"; }
 }
 
-async function post(url, headers, payload) {
-  const r = await fetch(url, { method: "POST", headers: Object.assign({ "content-type": "application/json" }, headers), body: JSON.stringify(payload), signal: AbortSignal.timeout(45000) });
+async function post(url, headers, payload, timeoutMs) {
+  const r = await fetch(url, { method: "POST", headers: Object.assign({ "content-type": "application/json" }, headers), body: JSON.stringify(payload), signal: AbortSignal.timeout(timeoutMs || 45000) });
   return { r, data: await r.json().catch(() => null) };
 }
 
 /* ---------- Gemini (Google AI Studio) ---------- */
-async function askGemini(key, userMsg) {
+async function askGemini(key, userMsg, meta) {
   const url = "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(GEMINI_MODEL) + ":generateContent";
   // Recherche Google intégrée à Gemini (« grounding ») : incluse dans la formule gratuite, dans la limite d'un quota par jour.
   // Le format JSON imposé n'est pas accepté avec cet outil : le JSON est demandé dans la consigne et relu par toList().
@@ -111,12 +111,14 @@ async function askGemini(key, userMsg) {
     ...(search ? { tools: [{ google_search: {} }] } : {}),
     generationConfig: { temperature: 0.6 },
   });
-  let { r, data } = await post(url, { "x-goog-api-key": key }, body(true));
+  let { r, data } = await post(url, { "x-goog-api-key": key }, body(true), 25000).catch((e) => ({ r: { ok: false, status: 0 }, data: { error: { message: "délai dépassé : " + e.message } } }));
+  meta.search = r.ok;
   // 21/12/2026 : si Google refuse la recherche (quota de recherche à 0 sur le plan gratuit, outil non permis…), on réessaie
   // SANS la recherche plutôt que de ne rien proposer ; la consigne reste la même (aucun ingrédient inventé).
-  if (!r.ok && (r.status === 429 || r.status === 400 || r.status === 403)) {
+  if (!r.ok && (r.status === 0 || r.status === 429 || r.status === 400 || r.status === 403 || r.status >= 500)) {
     const e0 = (data && data.error) || {};
     console.error("[descriptions] Gemini avec recherche a répondu " + r.status + " : " + JSON.stringify({ status: e0.status, message: String(e0.message || "").slice(0, 300) }) + " → nouvel essai sans recherche");
+    meta.searchError = r.status + " " + String(e0.status || "") + " " + String(e0.message || "").slice(0, 200);
     ({ r, data } = await post(url, { "x-goog-api-key": key }, body(false)));
   }
   if (!r.ok) {
@@ -226,8 +228,9 @@ module.exports = async (req, res) => {
   let last;
   for (const [name, key, ask, model] of providers) {
     try {
-      const list = toList(await ask(key, userMsg), titre);
-      res.status(200).json({ list, provider: name, model });
+      const meta = {};
+      const list = toList(await ask(key, userMsg, meta), titre);
+      res.status(200).json({ list, provider: name, model, search: !!meta.search, searchError: meta.searchError || undefined });
       return;
     } catch (err) {
       if (!(err instanceof Fail)) console.error("[descriptions] " + name + " injoignable : " + err.message);
