@@ -228,7 +228,7 @@ Plan en 5 phases ; seule la **phase 1 est faite** :
   llms.txt), robots.txt, /healthz, et PageSpeed mobile 1 fois par semaine (limite gratuite sans clé : `PAGESPEED_API_KEY` facultative et gratuite).
   Score = 100 − 15 par problème − 3 par point à améliorer. E-mail aux admins seulement pour les NOUVEAUX problèmes. **Il ne modifie rien.**
   Admin : rubrique « SEO automatique » (public/admin/seo-auto.js, api/admin/seo-auto.js : GET état, POST {action:"run"} en arrière-plan).
-  Historique dans la table `seo_runs` (scripts/seo-auto.sql, **à exécuter une fois**, avec les droits service_role) ; sans elle, en mémoire.
+  Historique dans la table `seo_runs` (scripts/seo-auto.sql, **exécuté le 21/12/2026** dans Supabase, droits service_role compris) ; sans elle, en mémoire.
 - À faire ensuite : phase 2 brouillons d'articles hebdomadaires (Serper + Gemini, données du site seulement, filtres anti-invention, bouton Valider
   → clé `blog`, puis ping IndexNow) ; phase 3 suivi Google (positions Serper, Search Console via compte de service Google) ; phase 4 visibilité IA
   (questions hebdomadaires, citation du restaurant) ; phase 5 ajustements proposés (titres, descriptions, FAQ, maillage) appliqués sur clic.
