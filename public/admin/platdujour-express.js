@@ -315,7 +315,7 @@
     gen.addEventListener("click", () => generate(p));
     const box = el("div", { className: "px-dish" + (i ? " is-sug" : "") }, head,
       field(p, i, "titre", "Intitulé", { placeholder: i ? "Ex. : Côtelettes d'agneau marinées aux herbes" : "Ex. : Brochette de kefta d'agneau, sauce tahini",
-        hint: "Sur la story, ce qui suit la 1re virgule s'écrit en plus petit dessous (ex. : « Brochette de kefta d'agneau, sauce tahini »)." }),
+        hint: "L'intitulé s'écrit tel quel sur la story, en un seul titre." }),
       field(p, i, "description", "Description", { long: true, placeholder: "Cliquez sur « Générer les descriptions » ou écrivez-la vous-même",
         hint: "Courte : 2 phrases, comme sur les anciennes stories. Sur Fond vert, une phrase qui commence par « Servi… » passe à la ligne." }),
       gen, genZone(p, i),
@@ -547,9 +547,10 @@
      visuels que tu dois utiliser, même style exactement ») : Carte crème = story du 4 déc. (Brochette de kefta), Annonce = story
      du 30 nov. (Couscous 3 viandes), Fond vert = story du 25 nov. (Enchiladas). Mesures relevées sur les captures (591 px de
      large) puis × 1080/591. Tailles fixes : elles ne grossissent jamais, elles diminuent seulement si le texte ne tient pas.
-     Intitulé : la partie après la 1re virgule passe en sous-titre (« Brochette de kefta d'agneau, sauce tahini ») : rien n'est
-     retiré. Description sur Fond vert : une phrase qui commence par « Servi… » passe à la ligne (comme « Servies avec une salade verte. »). */
-  const splitTitle = (p) => { const parts = p.titre.trim().split(/\s*,\s*/); const title = parts.shift() || ""; return { title, sub: parts.join(", ") }; };
+     Intitulé : un seul titre, écrit en entier, sans sous-titre (voir splitTitle). Description sur Fond vert : une phrase qui commence par « Servi… » passe à la ligne (comme « Servies avec une salade verte. »). */
+  // 21/12/2026 (demande du restaurant : « le titre du plat, c'est tout ce que je t'envoie, ne découpe pas en titre et
+  // sous-titre ») : l'intitulé est UN SEUL titre, jamais coupé à la virgule ; « sub » reste vide (les dessins le gèrent).
+  const splitTitle = (p) => ({ title: p.titre.trim().replace(/\s+/g, " "), sub: "" });
   const descParas = (p) => p.description.trim().replace(/\s+/g, " ").split(/(?<=[.!?])\s+(?=Servie?s?\s)/).filter(Boolean);
   const dispoText = (p) => { const h = p.horaire.trim(); return /^dispo/i.test(h) ? h : "Dispo aujourd’hui" + (h ? ", " + h.charAt(0).toLowerCase() + h.slice(1) : ""); };
   const spaced = (g, px) => { if ("letterSpacing" in g) g.letterSpacing = px + "px"; };

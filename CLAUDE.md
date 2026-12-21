@@ -174,8 +174,10 @@ fichier public `data.generated.js`. Mise en service : exécuter **une seule fois
     (le logo passe dessus). Utilisé pour les suggestions avec photo.
   - **Annonce** (drawAnnounce) = story du 30 nov. « Couscous / 3 viandes » : tout centré, logo, date du jour en encoche crème, phrase
     d'accroche (champ « Phrase d'annonce »), intitulé 140 px, sous-titre 104 px, trait, description, gros prix + « Réservation conseillée ».
-  - Commun : **l'intitulé est toujours écrit en entier** (demande du 10/12 : « son riz basmati fait partie du plat ») ; la partie après
-    la 1re virgule passe en sous-titre plus petit (splitTitle). Prix sans espace (« 16€ ») ; avec deux prix sur Fond vert/Annonce :
+  - Commun : **l'intitulé est toujours écrit en entier** (demande du 10/12 : « son riz basmati fait partie du plat ») . **Depuis le 21/12/2026 (demande du
+    restaurant : « le titre du plat, c'est tout ce que je t'envoie, ne découpe pas en titre et sous-titre ») : un seul titre, jamais
+    coupé à la virgule** (splitTitle renvoie tout l'intitulé, sous-titre toujours vide) ; ne rien ajouter ni retoucher dans l'intitulé
+    donné (pas de virgule ajoutée : seulement les fautes de frappe). Prix sans espace (« 16€ ») ; avec deux prix sur Fond vert/Annonce :
     gros prix sur place + « sur place / 14€ à emporter » en petit (igPrice). Le champ « Horaire » s'ajoute après « Dispo aujourd'hui »
     (dispoText) : ne jamais écrire « jusqu'à 14h » si l'horaire est vide. Tailles fixes, réduites seulement si le texte ne tient pas
     (shrink). Un texte sous les onglets décrit le modèle choisi (MODEL_NOTES).
