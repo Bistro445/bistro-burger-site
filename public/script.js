@@ -602,7 +602,12 @@
   /* ---------------------------------------------------------------- */
   (function renderBurgerDuMoment() {
     const active = BURGER_DU_MOMENT.find((b) => b.active);
-    if (!active) return;
+    if (!active) {
+      // 21/12/2026 : pas de burger du moment actif → le bloc est caché (le serveur le fait déjà dans le HTML).
+      const blockEl = document.getElementById("burger-du-moment");
+      if (blockEl && SITE_DATA.burger_du_moment && Array.isArray(SITE_DATA.burger_du_moment.items)) blockEl.style.display = "none";
+      return;
+    }
     const setText = (id, val) => {
       const t = document.getElementById(id);
       if (t && val != null) t.textContent = val;
