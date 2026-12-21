@@ -222,7 +222,7 @@
       const j = await r.json().catch(() => ({}));
       if (r.ok && Array.isArray(j.list) && j.list.length) list = j.list;
       // Sans clé installée : descriptions gratuites, avec un mot pour dire que la recherche Google n'a pas pu se faire.
-      else if (j.code === "no_key") note = "Recherche Google impossible : aucune clé Gemini n'est installée sur le serveur. Voici des descriptions écrites sans IA.";
+      else if (j.code === "no_key") note = "Aucune clé Gemini n'est installée sur le serveur : voici des descriptions écrites sans IA, sans recherche Google.";
       else note = (j.error || "L'IA n'a pas répondu.") + " Voici des descriptions écrites sans IA à la place.";
     } catch {
       note = "L'IA n'a pas répondu. Voici des descriptions écrites sans IA à la place.";

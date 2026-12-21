@@ -66,10 +66,10 @@ const SYSTEM = [
   "Intitulé : " + EXEMPLE_TITRE,
   "Description : " + EXEMPLE_TEXTE,
   "",
-  "Recherche : avant d'écrire, cherche TOUJOURS sur Google ce qu'est chaque élément de l'intitulé (morceau, préparation, sauce,",
-  "garniture, accompagnement) pour que la description soit juste. Sers-toi de la recherche seulement pour expliquer ce qu'EST",
-  "chaque élément (sa définition), jamais pour ajouter ce que contiendrait une recette trouvée en ligne (farce, épices, cuisson…) :",
-  "la recette du restaurant n'est pas celle d'internet. Si la recherche ne confirme pas une information, ne l'écris pas.",
+  "Recherche : le serveur a cherché sur le web ce qu'est chaque élément de l'intitulé (morceau, préparation, sauce, garniture) ;",
+  "les résultats sont donnés à la fin de la demande. Sers-t'en seulement pour expliquer ce qu'EST chaque élément (sa définition),",
+  "jamais pour ajouter ce que contiendrait une recette trouvée en ligne (farce, épices, cuisson…) : la recette du restaurant",
+  "n'est pas celle d'internet. Si une information n'est ni dans l'intitulé ni dans les résultats, ne l'écris pas.",
   "",
   "Longueur (la description s'affiche sur une story, environ 45 caractères par ligne, 4 lignes au plus) :",
   "« courte » : une phrase, 80 caractères au plus ; « moyenne » : une ou deux phrases, 130 caractères au plus ;",
@@ -100,6 +100,70 @@ async function post(url, headers, payload, timeoutMs) {
   return { r, data: await r.json().catch(() => null) };
 }
 
+/* ---------- Recherche automatique des définitions (Wikipédia, gratuit, sans clé) ---------- */
+// Les éléments du plat (morceau, préparation, sauce, garniture) sont repérés, puis chacun est cherché sur Wikipédia ; les
+// extraits servent de source à l'IA (elle ne doit rien écrire de plus). Échec = on continue sans source, jamais d'erreur.
+const STOP = new Set("de du des d la le les l un une au aux à a et en avec sans sur sous façon facon petit petits petite petites son sa ses ou ainsi".split(" "));
+function heuristicTerms(titre) {
+  const words = titre.toLowerCase().replace(/[(),.;:]/g, " ").split(/\s+/).filter((w) => w.length > 3 && !STOP.has(w));
+  return [...new Set(words)].slice(0, 5);
+}
+async function wikiSummary(term) {
+  const q = encodeURIComponent(term + " cuisine");
+  const url = "https://fr.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=" + q +
+    "&gsrlimit=1&prop=extracts&exintro=1&explaintext=1&exsentences=2&format=json&redirects=1";
+  const r = await fetch(url, { headers: { "user-agent": "BistroBurgerSite/1.0 (descriptions du plat du jour)" }, signal: AbortSignal.timeout(6000) });
+  if (!r.ok) return null;
+  const j = await r.json().catch(() => null);
+  const page = j && j.query && j.query.pages && Object.values(j.query.pages)[0];
+  const text = page && page.extract ? String(page.extract).replace(/\s+/g, " ").trim() : "";
+  return text ? { page: page.title, text: text.slice(0, 380) } : null;
+}
+/* Recherche GÉNÉRALE sur Google (demande du restaurant le 21/12/2026 : « Wikipédia ne donne pas tout »), automatique :
+   1. SERPER_API_KEY (serper.dev : résultats de Google, 2 500 recherches gratuites, sans carte bancaire) ;
+   2. sinon GOOGLE_CSE_API_KEY + GOOGLE_CSE_ID (Programmable Search Engine de Google, 100 par jour) ;
+   3. sinon Wikipédia (ci-dessus). Chaque élément du plat = une recherche « <élément> cuisine définition ». */
+const SKIP = new Set(["sauce", "rôti", "rôtie", "roti", "farcie", "farci", "crémeux", "cremeux", "accompagné", "accompagnée", "servi", "servie", "maison"]);
+async function googleSnippets(term) {
+  const q = term + " cuisine définition";
+  const serper = (process.env.SERPER_API_KEY || "").trim();
+  if (serper) {
+    const r = await fetch("https://google.serper.dev/search", {
+      method: "POST", headers: { "x-api-key": serper, "content-type": "application/json" },
+      body: JSON.stringify({ q, gl: "fr", hl: "fr", num: 5 }), signal: AbortSignal.timeout(8000),
+    });
+    if (!r.ok) throw new Error("serper " + r.status);
+    const j = await r.json();
+    const parts = [];
+    if (j.answerBox && (j.answerBox.answer || j.answerBox.snippet)) parts.push(j.answerBox.answer || j.answerBox.snippet);
+    if (j.knowledgeGraph && j.knowledgeGraph.description) parts.push(j.knowledgeGraph.description);
+    (j.organic || []).slice(0, 3).forEach((o) => o.snippet && parts.push(o.snippet));
+    const first = (j.organic || [])[0];
+    return parts.length ? { term, page: first ? String(first.link || "").replace(/^https?:\/\/(www\.)?/, "").split("/")[0] : "google", text: parts.join(" ").replace(/\s+/g, " ").slice(0, 500) } : null;
+  }
+  const key = (process.env.GOOGLE_CSE_API_KEY || "").trim(), cx = (process.env.GOOGLE_CSE_ID || "").trim();
+  if (key && cx) {
+    const r = await fetch("https://www.googleapis.com/customsearch/v1?key=" + encodeURIComponent(key) + "&cx=" + encodeURIComponent(cx) +
+      "&num=3&hl=fr&q=" + encodeURIComponent(q), { signal: AbortSignal.timeout(8000) });
+    if (!r.ok) throw new Error("cse " + r.status);
+    const j = await r.json();
+    const items = (j.items || []).filter((o) => o.snippet);
+    return items.length ? { term, page: items[0].displayLink || "google", text: items.map((o) => o.snippet).join(" ").replace(/\s+/g, " ").slice(0, 500) } : null;
+  }
+  return undefined; // pas de clé de recherche
+}
+async function lookupSources(titre, geminiKey, userMsg) {
+  const terms = heuristicTerms(titre).filter((t) => !SKIP.has(t)).slice(0, 4);
+  let found = null;
+  try {
+    const res = await Promise.all(terms.map((t) => googleSnippets(t).catch((e) => { console.error("[descriptions] recherche Google : " + e.message); return null; })));
+    if (res.some((x) => x !== undefined)) found = res.filter(Boolean);
+  } catch (e) { console.error("[descriptions] recherche Google : " + e.message); }
+  if (!found || !found.length) found = (await Promise.all(terms.map((t) => wikiSummary(t).then((s) => s && { term: t, ...s }).catch(() => null)))).filter(Boolean);
+  // Deux mots qui mènent à la même page ne sont écrits qu'une fois.
+  return found.filter((f, i) => found.findIndex((g) => g.page === f.page) === i);
+}
+
 /* ---------- Gemini (Google AI Studio) ---------- */
 async function askGemini(key, userMsg, meta) {
   const url = "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(GEMINI_MODEL) + ":generateContent";
@@ -111,18 +175,11 @@ async function askGemini(key, userMsg, meta) {
     ...(search ? { tools: [{ google_search: {} }] } : {}),
     generationConfig: { temperature: 0.6, ...(think ? { thinkingConfig: { thinkingLevel: "minimal" } } : {}) },
   });
-  let { r, data } = await post(url, { "x-goog-api-key": key }, body(true, true), 25000).catch((e) => ({ r: { ok: false, status: 0 }, data: { error: { message: "délai dépassé : " + e.message } } }));
-  meta.search = r.ok;
-  // 21/12/2026 : si Google refuse la recherche (quota de recherche à 0 sur le plan gratuit, outil non permis…), on réessaie
-  // SANS la recherche plutôt que de ne rien proposer ; la consigne reste la même (aucun ingrédient inventé).
-  if (!r.ok && (r.status === 0 || r.status === 429 || r.status === 400 || r.status === 403 || r.status >= 500)) {
-    const e0 = (data && data.error) || {};
-    console.error("[descriptions] Gemini avec recherche a répondu " + r.status + " : " + JSON.stringify({ status: e0.status, message: String(e0.message || "").slice(0, 300) }) + " → nouvel essai sans recherche");
-    meta.searchError = r.status + " " + String(e0.status || "") + " " + String(e0.message || "").slice(0, 200);
-    ({ r, data } = await post(url, { "x-goog-api-key": key }, body(false, true)));
-    // Réflexion « minimale » refusée par Google (modèle sans ce réglage) : dernier essai sans aucun réglage.
-    if (!r.ok && (r.status === 400 || r.status === 0)) ({ r, data } = await post(url, { "x-goog-api-key": key }, body(false, false)));
-  }
+  // 21/12/2026 : l'outil « google_search » de Gemini est refusé (429) sur le plan gratuit : la recherche est faite par le
+  // serveur (lookupSources, Wikipédia) et donnée dans la demande. Réflexion « minimale » : réponse en quelques secondes.
+  let { r, data } = await post(url, { "x-goog-api-key": key }, body(false, true), 30000);
+  // Réflexion « minimale » refusée par Google (modèle sans ce réglage) : nouvel essai sans aucun réglage.
+  if (!r.ok && r.status === 400) ({ r, data } = await post(url, { "x-goog-api-key": key }, body(false, false), 30000));
   if (!r.ok) {
     const e = (data && data.error) || {};
     console.error("[descriptions] Gemini a répondu " + r.status + " : " + JSON.stringify({ status: e.status, message: e.message }));
@@ -227,12 +284,19 @@ module.exports = async (req, res) => {
   const userMsg = "Intitulé du plat : " + titre +
     (avoid.length ? "\n\nPropose d'autres tournures que celles-ci, déjà proposées :\n- " + avoid.join("\n- ") : "");
 
+  // Recherche automatique : les définitions trouvées sont données à l'IA comme seule source des explications.
+  let sources = [];
+  try { sources = await lookupSources(titre, "", userMsg); } catch (e) { console.error("[descriptions] recherche : " + e.message); }
+  const fullMsg = userMsg + (sources.length
+    ? "\n\nRésultats de la recherche Google. Appuie-toi dessus pour expliquer ce qu'EST chaque élément ; si un extrait ne correspond pas à cet élément du plat, ignore-le ; n'ajoute aucune information qui n'y figure pas et qui n'est pas dans l'intitulé :\n" +
+      sources.map((s) => "- " + s.term + " (" + s.page + ") : " + s.text).join("\n")
+    : "\n\nAucun résultat de recherche : n'explique que ce dont tu es certain.");
   let last;
   for (const [name, key, ask, model] of providers) {
     try {
       const meta = {};
-      const list = toList(await ask(key, userMsg, meta), titre);
-      res.status(200).json({ list, provider: name, model, search: !!meta.search, searchError: meta.searchError || undefined });
+      const list = toList(await ask(key, fullMsg, meta), titre);
+      res.status(200).json({ list, provider: name, model, search: sources.length > 0, sources: sources.map((s) => s.page) });
       return;
     } catch (err) {
       if (!(err instanceof Fail)) console.error("[descriptions] " + name + " injoignable : " + err.message);
