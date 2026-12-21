@@ -187,6 +187,7 @@
     '<div id="px-phrase-zone" hidden><label class="px-label" for="px-phrase">Phrase d\'annonce (facultatif)</label><input class="field" id="px-phrase" maxlength="34"></div>' +
     // Message WhatsApp : juste sous les onglets d'images, AU-DESSUS de la story (très haute : en dessous, on ne le voyait pas).
     '<div id="px-wa-zone" hidden><h3>Message WhatsApp</h3><label class="px-label" for="px-wa">Message de cette image (modifiable)</label>' +
+    '<div class="px-tabs" id="px-wa-forms" role="group" aria-label="Longueur du message"></div>' +
     '<textarea class="field" id="px-wa" rows="11" autocomplete="off" spellcheck="true"></textarea>' +
     '<button type="button" class="btn-secondary px-btn" id="px-wa-copy">Copier le message WhatsApp</button>' +
     '<button type="button" class="btn-secondary px-btn" id="px-wa-regen">Régénérer le message</button>' +
@@ -467,6 +468,8 @@
   let waCur = null; // { p, auto } du message affiché
   // « Régénérer le message » : chaque clic passe à la formulation suivante (salutation + accroche) ; le 1er message (v = 0) est celui validé le 21/12.
   const waVar = new WeakMap();
+  const waForm = new WeakMap(); // plat → 0 courte, 1 moyenne (par défaut), 2 complète
+  const WA_FORMS = ["Courte", "Moyenne", "Complète"];
   const WA_HELLO = ["Bonjour à tous 👋", "Bonjour à toutes et à tous 👋", "Bonjour tout le monde 👋", "Bonjour, c'est Bistro Burger 👋"];
   const WA_HOOK_PLAT = ["Voici le plat du jour chez Bistro Burger :", "Le plat du jour est arrivé :", "Au menu aujourd'hui chez Bistro Burger :", "Aujourd'hui, notre plat du jour :"];
   const WA_HOOK_SUG = ["Une suggestion du jour à découvrir :", "Notre suggestion du jour :", "Aujourd'hui, côté suggestion :", "Une suggestion du jour pour vous :"];
@@ -478,9 +481,18 @@
     const bonjour = WA_HELLO[v === 0 ? k % 2 : (v + k) % WA_HELLO.length];
     const hooks = sec.big ? WA_HOOK_PLAT : k > 1 ? WA_HOOK_SUG2 : WA_HOOK_SUG;
     const accroche = hooks[v % hooks.length];
-    return [bonjour, accroche, "", (sec.big ? "🍽️ *" : "⭐ *") + p.titre.trim().replace(/\s+/g, " ") + "*",
-      prix ? "💶 " + prix : null, p.horaire.trim() ? "⏰ " + dispoText(p) : null, "", "N'hésitez pas à réserver ou passer commande.", "", ...WA_CONTACT]
-      .filter((x) => x !== null).join("\n");
+    const f = waForm.has(p) ? waForm.get(p) : 1;
+    const titre = (sec.big ? "🍽️ *" : "⭐ *") + p.titre.trim().replace(/\s+/g, " ") + "*";
+    const prixL = prix ? "💶 " + prix : null, horL = p.horaire.trim() ? "⏰ " + dispoText(p) : null;
+    const desc = p.description.trim().replace(/\s+/g, " ");
+    // Trois formes, comme les descriptions : courte (titre, prix, téléphone, site), moyenne (le message validé le 21/12),
+    // complète (moyenne + description du plat).
+    const lines = f === 0
+      ? [accroche, "", titre, prixL, horL, "", WA_CONTACT[0], WA_CONTACT[2]]
+      : f === 2
+        ? [bonjour, accroche, "", titre, desc ? desc : null, prixL, horL, "", "N'hésitez pas à réserver ou passer commande.", "", ...WA_CONTACT]
+        : [bonjour, accroche, "", titre, prixL, horL, "", "N'hésitez pas à réserver ou passer commande.", "", ...WA_CONTACT];
+    return lines.filter((x) => x !== null).join("\n");
   }
   function renderWa(force) {
     const zone = $("px-wa-zone"), ta = $("px-wa");
@@ -491,6 +503,14 @@
     const p = sec.dishes[0], auto = waMessage(sec, k), e = waEdits.get(p);
     const same = waCur && waCur.p === p && waCur.auto === auto;
     waCur = { p, auto };
+    // Les trois formes (courte / moyenne / complète) : on clique sur celle qui convient.
+    const cur = waForm.has(p) ? waForm.get(p) : 1;
+    $("px-wa-forms").replaceChildren(...WA_FORMS.map((label, i) => {
+      const b = el("button", { type: "button", textContent: label });
+      b.setAttribute("aria-pressed", String(i === cur));
+      b.addEventListener("click", () => { waForm.set(p, i); waEdits.delete(p); renderWa(true); $("px-wa-msg").hidden = true; });
+      return b;
+    }));
     // On ne touche pas au texte pendant qu'on le modifie, ni quand rien n'a changé pour ce plat.
     if (!force && same) return;
     ta.value = e && e.auto === auto ? e.text : auto;
