@@ -105,12 +105,20 @@ async function askGemini(key, userMsg) {
   const url = "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(GEMINI_MODEL) + ":generateContent";
   // Recherche Google intégrée à Gemini (« grounding ») : incluse dans la formule gratuite, dans la limite d'un quota par jour.
   // Le format JSON imposé n'est pas accepté avec cet outil : le JSON est demandé dans la consigne et relu par toList().
-  const { r, data } = await post(url, { "x-goog-api-key": key }, {
+  const body = (search) => ({
     systemInstruction: { parts: [{ text: SYSTEM }] },
     contents: [{ role: "user", parts: [{ text: userMsg }] }],
-    tools: [{ google_search: {} }],
+    ...(search ? { tools: [{ google_search: {} }] } : {}),
     generationConfig: { temperature: 0.6 },
   });
+  let { r, data } = await post(url, { "x-goog-api-key": key }, body(true));
+  // 21/12/2026 : si Google refuse la recherche (quota de recherche à 0 sur le plan gratuit, outil non permis…), on réessaie
+  // SANS la recherche plutôt que de ne rien proposer ; la consigne reste la même (aucun ingrédient inventé).
+  if (!r.ok && (r.status === 429 || r.status === 400 || r.status === 403)) {
+    const e0 = (data && data.error) || {};
+    console.error("[descriptions] Gemini avec recherche a répondu " + r.status + " : " + JSON.stringify({ status: e0.status, message: String(e0.message || "").slice(0, 300) }) + " → nouvel essai sans recherche");
+    ({ r, data } = await post(url, { "x-goog-api-key": key }, body(false)));
+  }
   if (!r.ok) {
     const e = (data && data.error) || {};
     console.error("[descriptions] Gemini a répondu " + r.status + " : " + JSON.stringify({ status: e.status, message: e.message }));
