@@ -146,6 +146,8 @@ if (MAINTENANCE) {
   app.get("/sitemap.xml", (req, res) => res.status(404).type("text/plain").send("Not found"));
 }
 app.get("/sitemap.xml", serveGenerated((f) => f.sitemapXml, { type: "application/xml", body: null }));
+// IndexNow (SEO automatique) : fichier-clé public qui prouve à Bing et aux autres moteurs que le site est bien le nôtre.
+app.get("/seo-indexnow.txt", (req, res) => res.type("text/plain").set("Cache-Control", "public, max-age=3600").send(require("./lib/seoArticles").indexNowKey()));
 
 /* ------------------------------ Pages statiques ------------------------------ */
 

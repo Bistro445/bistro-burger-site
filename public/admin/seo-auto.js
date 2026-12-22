@@ -41,7 +41,8 @@
   function schedulePoll() {
     clearTimeout(poll);
     if (container.hidden) return;
-    if (state.data && state.data.engine && state.data.engine.running) poll = setTimeout(load, 3000);
+    const d = state.data;
+    if (d && ((d.engine && d.engine.running) || (d.articles && d.articles.drafting))) poll = setTimeout(load, 3000);
   }
 
   async function runNow() {
@@ -52,7 +53,6 @@
   }
 
   const PLANNED = [
-    ["Brouillons d'articles chaque semaine", "Un sujet local par semaine, rédigé avec vos vraies données, à valider d'un clic."],
     ["Position sur Google et Search Console", "Classement sur « restaurant Gardanne », clics et impressions."],
     ["Visibilité dans les IA", "Test hebdomadaire : les IA citent-elles le restaurant ? Propositions pour l'améliorer."],
     ["Ajustements automatiques proposés", "Titres, descriptions, FAQ, maillage : proposés en brouillon, appliqués par vous."],
@@ -65,6 +65,101 @@
     const item = (f) => '<li class="sa-f sa-f-' + f.level + '"><span class="sa-page">' + esc(f.page || "site") + "</span><span>" + esc(f.msg) + "</span></li>";
     return (errs.length ? '<h3 class="sa-h">À corriger (' + errs.length + ')</h3><ul class="sa-list">' + errs.map(item).join("") + "</ul>" : "") +
       (warns.length ? '<h3 class="sa-h">À améliorer (' + warns.length + ')</h3><ul class="sa-list">' + warns.map(item).join("") + "</ul>" : "");
+  }
+
+  const REASONS = { no_key: "Aucune clé Gemini n'est installée.", quota: "Le quota gratuit de Gemini est atteint (il se remet à zéro chaque matin vers 9 h)." };
+
+  function checksHtml(list) {
+    const errs = list.filter((c) => c.level === "error"), warns = list.filter((c) => c.level === "warn");
+    if (!errs.length && !warns.length) return '<p class="sa-good">Tous les contrôles sont passés.</p>';
+    const li = (c) => '<li class="sa-f sa-f-' + c.level + '"><span>' + esc(c.msg) + "</span></li>";
+    return '<ul class="sa-list">' + errs.map(li).join("") + warns.map(li).join("") + "</ul>";
+  }
+
+  function field(label, key, value, tag, rows) {
+    return '<label class="sa-fld"><span>' + esc(label) + "</span>" + (tag === "textarea"
+      ? '<textarea data-f="' + key + '" rows="' + (rows || 3) + '">' + esc(value) + "</textarea>"
+      : '<input type="text" data-f="' + key + '" value="' + esc(value) + '">') + "</label>";
+  }
+
+  function draftCard(x, images) {
+    const det = x.details || {}, p = det.post || {}, checks = det.checks || [];
+    const errs = checks.filter((c) => c.level === "error").length;
+    const words = String(p.body || "").replace(/<[^>]+>/g, " ").split(/\s+/).filter(Boolean).length;
+    return '<article class="sa-draft" data-id="' + esc(x.id) + '">' +
+      '<div class="sa-draft-head"><span class="sa-tag">' + esc(p.category || "") + "</span><span class=\"sa-meta\">Mot-clé : " + esc(p.keyword) + " · " + words + " mots · préparé le " + esc(fmtWhen(x.created_at)) + (det.auto ? " (automatique)" : "") + (det.edited ? " · retouché" : "") + "</span></div>" +
+      "<h3>" + esc(p.title) + "</h3>" +
+      '<div class="sa-serp"><div class="sa-serp-t">' + esc(p.seoTitle) + '</div><div class="sa-serp-u">bistroburgergardanne.com › blog</div><div class="sa-serp-d">' + esc(p.seoDesc) + "</div></div>" +
+      '<h4 class="sa-h">Contrôles anti-invention</h4>' + checksHtml(checks) +
+      '<details class="sa-more" open><summary>Lire l\'article</summary>' + (p.img ? '<img class="sa-thumb" src="/' + esc(p.img) + '" alt="">' : "") + '<div class="sa-article">' + (p.body || "") + "</div></details>" +
+      '<details class="sa-more"><summary>Modifier le texte</summary><div class="sa-edit">' +
+      field("Titre de l'article", "title", p.title) + field("Titre Google (60 caractères max.)", "seoTitle", p.seoTitle) +
+      field("Description Google", "seoDesc", p.seoDesc, "textarea", 2) + field("Résumé (page du blog)", "excerpt", p.excerpt, "textarea", 2) +
+      field("Mot-clé", "keyword", p.keyword) + field("Description de l'image", "imgAlt", p.imgAlt) +
+      '<label class="sa-fld"><span>Image</span><select data-f="img">' + (images || []).map((i) => '<option value="' + esc(i[0]) + '"' + (i[0] === p.img ? " selected" : "") + ">" + esc(i[1]) + "</option>").join("") + "</select></label>" +
+      field("Texte (HTML : p, h2, h3, ul, li, strong, a)", "body", p.body, "textarea", 14) +
+      '<button type="button" class="secondary-btn" data-act="save" data-id="' + esc(x.id) + '">Enregistrer les modifications et revérifier</button></div></details>' +
+      '<div class="sa-actions"><button type="button" class="primary-btn" data-act="publish" data-id="' + esc(x.id) + '"' + (errs ? " disabled" : "") + ">Valider et publier sur le site</button>" +
+      '<button type="button" class="secondary-btn" data-act="reject" data-id="' + esc(x.id) + '">Rejeter ce brouillon</button>' +
+      (errs ? '<span class="sa-meta">Corrigez les problèmes en rouge (ou rejetez) pour pouvoir publier.</span>' : "") + "</div></article>";
+  }
+
+  function draftsSection(d) {
+    const art = d.articles || {}, drafts = d.drafts || [];
+    const pending = drafts.filter((x) => x.status === "a_valider");
+    const done = drafts.filter((x) => x.status !== "a_valider").slice(0, 6);
+    let h = '<section class="px-block sa-card"><h2>Brouillons d\'articles</h2><p class="sa-meta">Chaque semaine, le système prépare un article sur un sujet local à partir de ce qui est en ligne sur le site (carte, offres, horaires). <strong>Rien n\'est publié sans votre clic.</strong></p>';
+    if (!art.geminiKey) h += '<p class="form-message is-error">Aucune clé Gemini n\'est installée : impossible de rédiger.</p>';
+    if (art.drafting) h += '<p class="sa-busy">Rédaction en cours… (1 à 2 minutes, la page se met à jour toute seule)</p>';
+    else if (art.lastError) h += '<p class="form-message is-error">Dernier essai : ' + esc(REASONS[art.lastErrorCode] || art.lastError) + "</p>";
+    h += '<div class="sa-gen"><input type="text" id="sa-topic" maxlength="120" placeholder="Sujet (facultatif), ex. : brunch à Gardanne" autocomplete="off"><button type="button" class="primary-btn" id="sa-draft"' + (art.drafting || !art.geminiKey ? " disabled" : "") + ">Rédiger un brouillon maintenant</button></div>";
+    h += pending.length ? pending.map((x) => draftCard(x, art.images)).join("") : '<p class="sa-meta">Aucun brouillon en attente.</p>';
+    if (done.length) {
+      h += '<details class="sa-more"><summary>Derniers articles traités</summary><ul class="sa-hist">' + done.map((x) => {
+        const det = x.details || {}, p = det.post || {};
+        return "<li><span>" + esc(fmtWhen(x.created_at)) + '</span><span class="sa-pill ' + (x.status === "publie" ? "" : "is-warn") + '">' + (x.status === "publie" ? "Publié" : "Rejeté") + "</span><span>" +
+          (x.status === "publie" && det.url ? '<a href="' + esc(det.url) + '" target="_blank" rel="noopener">' + esc(p.title) + "</a>" : esc(p.title)) + "</span></li>";
+      }).join("") + "</ul></details>";
+    }
+    return h + "</section>";
+  }
+
+  async function post(body) {
+    const headers = await window.adminAuth.authHeader();
+    const res = await fetch(API_URL, { method: "POST", headers: Object.assign({ "Content-Type": "application/json" }, headers), body: JSON.stringify(body) });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok && res.status !== 202) throw new Error(json.error || "Échec de la demande.");
+    return json;
+  }
+
+  function bindDrafts() {
+    const gen = document.getElementById("sa-draft");
+    if (gen) gen.addEventListener("click", async () => {
+      gen.disabled = true;
+      try { await post({ action: "draft", topic: (document.getElementById("sa-topic").value || "").trim() }); } catch (err) { alert(err.message); }
+      await load();
+    });
+    container.querySelectorAll("[data-act]").forEach((b) => b.addEventListener("click", async () => {
+      const id = Number(b.dataset.id), act = b.dataset.act, card = b.closest(".sa-draft");
+      try {
+        if (act === "publish") {
+          if (!confirm("Publier cet article sur le site maintenant ?")) return;
+          b.disabled = true; b.textContent = "Publication…";
+          const out = await post({ action: "draft_publish", id });
+          alert("Article publié : " + out.url);
+        } else if (act === "reject") {
+          if (!confirm("Rejeter ce brouillon ? Il ne sera pas publié.")) return;
+          b.disabled = true;
+          await post({ action: "draft_reject", id });
+        } else if (act === "save") {
+          b.disabled = true; b.textContent = "Enregistrement…";
+          const fields = {};
+          card.querySelectorAll("[data-f]").forEach((el) => { fields[el.dataset.f] = el.value; });
+          await post({ action: "draft_save", id, fields });
+        }
+      } catch (err) { alert(err.message); b.disabled = false; }
+      await load();
+    }));
   }
 
   function render() {
@@ -85,6 +180,7 @@
     if (eng.disabled) html += '<p class="form-message is-error">Le contrôle automatique est désactivé (variable SEO_AUTO=off dans Hostinger).</p>';
     if (eng.setupRequired) html += '<div class="sa-setup"><strong>Historique non conservé.</strong> Pour garder les résultats même après un redémarrage du serveur, il faut exécuter une fois le script <code>scripts/seo-auto.sql</code> dans Supabase (SQL Editor). Le contrôle fonctionne déjà sans.</div>';
 
+    html += draftsSection(d);
     html += '<section class="px-block sa-card"><div class="sa-top">';
     if (run) {
       html += '<div class="sa-score ' + st[1] + '"><b>' + esc(run.score == null ? "–" : run.score) + '</b><span>/100</span></div>' +
@@ -123,6 +219,7 @@
     document.getElementById("sa-back").addEventListener("click", () => window.adminShowDashboard());
     const btn = document.getElementById("sa-run");
     if (btn) btn.addEventListener("click", runNow);
+    bindDrafts();
   }
 
   window.SeoAutoEditor = {
