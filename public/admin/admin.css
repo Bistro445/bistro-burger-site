@@ -1768,7 +1768,7 @@ button.section-card:hover .section-card-btn{
 .sa-serp-d{color:#4d5156; font-size:14px}
 .sa-more{margin-top:14px}
 .sa-more>summary{cursor:pointer; font-weight:700}
-.sa-thumb{display:block; width:100%; max-width:420px; height:auto; border-radius:12px; margin:12px 0}
+.sa-thumb{display:block; width:100%; max-width:300px; height:auto; border-radius:12px; margin:12px 0}
 .sa-article{max-width:70ch; line-height:1.6}
 .sa-article h2{font-size:21px; margin:22px 0 8px}
 .sa-article h3{font-size:18px}
