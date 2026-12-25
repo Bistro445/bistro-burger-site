@@ -379,6 +379,15 @@ siteData.getFiles().then(
 
 if (require.main === module) {
   app.listen(PORT, () => console.log("Bistro Burger : serveur démarré sur le port " + PORT));
+}
+
+// Tâches de fond. Corrigé le 25/12/2026 : sur Hostinger, le serveur est chargé par un lanceur (server.js n'est pas le fichier
+// principal, `require.main === module` est faux), donc ces tâches ne démarraient JAMAIS (constaté : lastDataRefresh figé à
+// l'heure du démarrage, aucun contrôle SEO de nuit). Elles démarrent maintenant dans tous les cas, une seule fois.
+let backgroundStarted = false;
+function startBackgroundJobs() {
+  if (backgroundStarted) return;
+  backgroundStarted = true;
   // Relit les données toutes les 5 minutes pour que les modifications faites
   // directement dans Supabase (hors /admin) finissent par apparaître. En cas
   // d'échec, les dernières données valides restent servies.
@@ -389,5 +398,6 @@ if (require.main === module) {
   // SEO automatique (21/12/2026) : contrôle technique de nuit du site public (lib/seoAuto.js). SEO_AUTO=off pour couper.
   require("./lib/seoAuto").start();
 }
+if (process.env.NODE_ENV !== "test") startBackgroundJobs();
 
 module.exports = app;
