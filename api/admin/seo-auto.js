@@ -55,6 +55,15 @@ module.exports = async (req, res) => {
       }
       return;
     }
+    if (action === "originality") {
+      // Vérifie un texte quelconque (collé dans l'admin ou par un test) : plagiat web + ressemblance avec nos articles.
+      try {
+        const facts = await seoArticles.gatherFacts();
+        const out = await seoArticles.originality({ body: "<p>" + String(body.text || "").slice(0, 8000).replace(/</g, " ") + "</p>" }, facts, [], 0);
+        res.status(200).json(out);
+      } catch (e) { res.status(500).json({ error: e.message || "Échec." }); }
+      return;
+    }
     if (action === "visibility") {
       if (seoVisibility.getState().running) { res.status(202).json({ started: false, running: true }); return; }
       if (Date.now() - lastManual < 60 * 1000) { res.status(429).json({ error: "Patientez une minute avant de relancer." }); return; }

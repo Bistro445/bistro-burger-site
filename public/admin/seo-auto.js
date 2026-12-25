@@ -88,7 +88,7 @@
       '<div class="sa-draft-head"><span class="sa-tag">' + esc(p.category || "") + "</span><span class=\"sa-meta\">Mot-clé : " + esc(p.keyword) + " · " + words + " mots · préparé le " + esc(fmtWhen(x.created_at)) + (det.auto ? " (automatique)" : "") + (det.edited ? " · retouché" : "") + "</span></div>" +
       "<h3>" + esc(p.title) + "</h3>" +
       '<div class="sa-serp"><div class="sa-serp-t">' + esc(p.seoTitle) + '</div><div class="sa-serp-u">bistroburgergardanne.com › blog</div><div class="sa-serp-d">' + esc(p.seoDesc) + "</div></div>" +
-      '<h4 class="sa-h">Contrôles anti-invention</h4>' + checksHtml(checks) +
+      '<h4 class="sa-h">Contrôles anti-invention et originalité</h4>' + (det.originality ? '<p class="sa-meta">Originalité : ' + (det.originality.webChecked ? det.originality.webChecked + " phrases cherchées sur Google, " + (det.originality.webHits ? det.originality.webHits + " copie(s) trouvée(s)" : "aucune copie trouvée") : "recherche web non faite") + " · ressemblance maximale avec vos articles : " + esc(det.originality.similarPct) + " %" + (det.originality.similarPct && det.originality.similarTitle ? " (« " + esc(det.originality.similarTitle) + " »)" : "") + ".</p>" : "") + checksHtml(checks) +
       '<details class="sa-more" open><summary>Lire l\'article</summary>' + (p.img ? '<img class="sa-thumb" src="/' + esc(p.img) + '" alt="">' : "") + '<div class="sa-article">' + (p.body || "") + "</div></details>" +
       '<details class="sa-more"><summary>Modifier le texte</summary><div class="sa-edit">' +
       field("Titre de l'article", "title", p.title) + field("Titre Google (60 caractères max.)", "seoTitle", p.seoTitle) +
