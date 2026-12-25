@@ -59,7 +59,7 @@ module.exports = async (req, res) => {
       // Vérifie un texte quelconque (collé dans l'admin ou par un test) : plagiat web + ressemblance avec nos articles.
       try {
         const facts = await seoArticles.gatherFacts();
-        const out = await seoArticles.originality({ body: "<p>" + String(body.text || "").slice(0, 8000).replace(/</g, " ") + "</p>" }, facts, [], 0);
+        const out = await seoArticles.originality({ body: "<p>" + String(body.text || "").slice(0, 8000).replace(/</g, " ") + "</p>" }, facts, [], 0, body.query ? (await seoArticles.competitorLinks(String(body.query).slice(0, 120))) : []);
         res.status(200).json(out);
       } catch (e) { res.status(500).json({ error: e.message || "Échec." }); }
       return;
