@@ -199,7 +199,7 @@ async function searchDefinitions(titre) {
 
 /* ---------- Gemini (Google AI Studio) ---------- */
 async function askGemini(key, userMsg, meta) {
-  const url = "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(GEMINI_MODEL) + ":generateContent";
+  const urlFor = (m) => "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(m) + ":generateContent";
   // Recherche Google intégrée à Gemini (« grounding ») : incluse dans la formule gratuite, dans la limite d'un quota par jour.
   // Le format JSON imposé n'est pas accepté avec cet outil : le JSON est demandé dans la consigne et relu par toList().
   const body = (search, think) => ({
@@ -210,9 +210,16 @@ async function askGemini(key, userMsg, meta) {
   });
   // 21/12/2026 : l'outil « google_search » de Gemini est refusé (429) sur le plan gratuit : la recherche est faite par le
   // serveur (lookupSources, Wikipédia) et donnée dans la demande. Réflexion « minimale » : réponse en quelques secondes.
-  let { r, data } = await post(url, { "x-goog-api-key": key }, body(false, true), 30000);
-  // Réflexion « minimale » refusée par Google (modèle sans ce réglage) : nouvel essai sans aucun réglage.
-  if (!r.ok && r.status === 400) ({ r, data } = await post(url, { "x-goog-api-key": key }, body(false, false), 30000));
+  // 25/12/2026 : le modèle principal renvoyait des erreurs 5xx en continu côté Google ; second modèle gratuit en secours (Gemini Hydrogen).
+  const models = [GEMINI_MODEL].concat(GEMINI_MODEL === "gemini-4-hydrogen" ? [] : ["gemini-4-hydrogen"]);
+  let r, data;
+  for (const m of models) {
+    ({ r, data } = await post(urlFor(m), { "x-goog-api-key": key }, body(false, true), 30000));
+    // Réflexion « minimale » refusée par Google (modèle sans ce réglage) : nouvel essai sans aucun réglage.
+    if (!r.ok && r.status === 400) ({ r, data } = await post(urlFor(m), { "x-goog-api-key": key }, body(false, false), 30000));
+    if (r.ok || !(r.status >= 500 || r.status === 404)) break;
+    console.error("[descriptions] modèle " + m + " indisponible (" + r.status + ") : essai du suivant");
+  }
   if (!r.ok) {
     const e = (data && data.error) || {};
     console.error("[descriptions] Gemini a répondu " + r.status + " : " + JSON.stringify({ status: e.status, message: e.message }));
