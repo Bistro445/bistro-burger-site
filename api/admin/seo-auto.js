@@ -4,6 +4,7 @@
 const { createClient } = require("@supabase/supabase-js");
 const seoAuto = require("../../lib/seoAuto");
 const seoArticles = require("../../lib/seoArticles");
+const seoVisibility = require("../../lib/seoVisibility");
 
 const SUPABASE_URL = process.env.SUPABASE_URL;
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -54,6 +55,14 @@ module.exports = async (req, res) => {
       }
       return;
     }
+    if (action === "visibility") {
+      if (seoVisibility.getState().running) { res.status(202).json({ started: false, running: true }); return; }
+      if (Date.now() - lastManual < 60 * 1000) { res.status(429).json({ error: "Patientez une minute avant de relancer." }); return; }
+      lastManual = Date.now();
+      seoVisibility.runNow(["positions", "ia"].filter((x) => !body.only || body.only === x)).catch(() => {});
+      res.status(202).json({ started: true, running: true });
+      return;
+    }
     if (action !== "run") {
       res.status(400).json({ error: "Action inconnue." });
       return;
@@ -85,5 +94,6 @@ module.exports = async (req, res) => {
     history: rows.map(seoAuto.summaryOf),
     articles: Object.assign(seoArticles.getState(), { images: seoArticles.IMAGES, topicsLeft: seoArticles.SEEDS.length }),
     drafts,
+    visibility: await seoVisibility.getOverview().catch(() => null),
   });
 };

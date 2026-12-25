@@ -42,7 +42,7 @@
     clearTimeout(poll);
     if (container.hidden) return;
     const d = state.data;
-    if (d && ((d.engine && d.engine.running) || (d.articles && d.articles.drafting))) poll = setTimeout(load, 3000);
+    if (d && ((d.engine && d.engine.running) || (d.articles && d.articles.drafting) || (d.visibility && d.visibility.running))) poll = setTimeout(load, 3000);
   }
 
   async function runNow() {
@@ -53,9 +53,7 @@
   }
 
   const PLANNED = [
-    ["Position sur Google et Search Console", "Classement sur « restaurant Gardanne », clics et impressions."],
-    ["Visibilité dans les IA", "Test hebdomadaire : les IA citent-elles le restaurant ? Propositions pour l'améliorer."],
-    ["Ajustements automatiques proposés", "Titres, descriptions, FAQ, maillage : proposés en brouillon, appliqués par vous."],
+    ["Search Console (clics et impressions réels)", "Demande un compte de service Google à créer par vous ; facultatif, les positions sont déjà suivies."],
   ];
 
   function findingsHtml(list) {
@@ -132,7 +130,49 @@
     return json;
   }
 
+  const SHORT = (s, n) => { s = String(s || ""); return s.length > n ? s.slice(0, n - 1) + "…" : s; };
+  function visibilityHtml(v) {
+    if (!v) return "";
+    let h = "";
+    const pos = v.positions;
+    h += '<section class="px-block sa-card"><h2>Position sur Google</h2>';
+    if (!pos || !pos.details || !(pos.details.rows || []).length) {
+      h += '<p class="sa-meta">' + esc(pos && pos.summary ? pos.summary : "Pas encore de mesure : elle se fait toute seule une fois par semaine.") + "</p>";
+    } else {
+      const prev = {}; ((pos.details.previous && pos.details.previous.rows) || []).forEach((r) => { prev[r.q] = r.pos; });
+      h += '<p class="sa-meta">Mesuré le ' + esc(fmtWhen(pos.created_at)) + " · " + esc(pos.summary) + ". Recherche faite depuis Gardanne.</p>" +
+        '<div class="sa-table-wrap"><table class="sa-table"><thead><tr><th>Recherche</th><th>Position</th><th>Évolution</th><th>Carte Google</th></tr></thead><tbody>' +
+        pos.details.rows.map((r) => {
+          const p0 = prev[r.q]; let evo = "–";
+          if (r.q in prev) { if (r.pos && p0) evo = r.pos < p0 ? "▲ +" + (p0 - r.pos) : r.pos > p0 ? "▼ −" + (r.pos - p0) : "="; else if (r.pos && !p0) evo = "▲ entré"; else if (!r.pos && p0) evo = "▼ sorti"; }
+          return "<tr><td>" + esc(r.q) + '</td><td class="' + (r.pos && r.pos <= 3 ? "ok" : r.pos && r.pos <= 10 ? "" : "bad") + '">' + (r.pos ? esc(r.pos) : "hors des 20") + "</td><td>" + esc(evo) + "</td><td>" + (r.local ? "n° " + esc(r.local) : r.localCount ? "absent" : "–") + "</td></tr>";
+        }).join("") + "</tbody></table></div>";
+    }
+    h += "</section>";
+    const ia = v.ia;
+    h += '<section class="px-block sa-card"><h2>Visibilité dans les IA</h2>';
+    if (!ia) h += '<p class="sa-meta">Pas encore de test : il se fait tout seul une fois par semaine.</p>';
+    else {
+      h += '<p class="sa-meta">Testé le ' + esc(fmtWhen(ia.created_at)) + " · " + esc(ia.summary || "") + ". Ce test montre ce que Gemini répond sans faire de recherche : c'est un indicateur de notoriété, pas un classement.</p>";
+      const ans = (ia.details && ia.details.answers) || [];
+      if (ans.length) h += '<ul class="sa-hist">' + ans.map((a) => "<li><span>" + (a.mentioned ? "✅ cité" : "❌ non cité") + "</span><span><strong>" + esc(a.q) + "</strong><br>" + esc(SHORT(a.answer, 260)) + "</span></li>").join("") + "</ul>";
+    }
+    h += "</section>";
+    const pr = v.proposals || [];
+    h += '<section class="px-block sa-card"><h2>Ajustements proposés</h2><p class="sa-meta">Rien n\'est appliqué seul. Un article proposé est d\'abord rédigé en brouillon, que vous relisez avant publication.</p>';
+    h += pr.length ? '<ul class="sa-hist">' + pr.map((x) => "<li><span>" + (x.level === "warn" ? "⚠️" : x.level === "idea" ? "💡" : "ℹ️") + "</span><span>" + esc(x.text) + (x.topic ? ' <button type="button" class="secondary-btn" data-vtopic="' + esc(x.topic) + '">Rédiger un brouillon</button>' : "") + "</span></li>").join("") + "</ul>" : '<p class="sa-meta">Aucun ajustement à proposer pour le moment.</p>';
+    h += '<div class="sa-actions"><button type="button" class="secondary-btn" id="sa-vis-run"' + (v.running ? " disabled" : "") + ">" + (v.running ? "Mesure en cours…" : "Mesurer maintenant (positions et IA)") + "</button></div></section>";
+    return h;
+  }
+
   function bindDrafts() {
+    const vb = document.getElementById("sa-vis-run");
+    if (vb) vb.addEventListener("click", async () => { vb.disabled = true; try { await post({ action: "visibility" }); } catch (err) { alert(err.message); } await load(); });
+    container.querySelectorAll("[data-vtopic]").forEach((b) => b.addEventListener("click", async () => {
+      b.disabled = true;
+      try { await post({ action: "draft", topic: b.dataset.vtopic }); } catch (err) { alert(err.message); }
+      await load();
+    }));
     const gen = document.getElementById("sa-draft");
     if (gen) gen.addEventListener("click", async () => {
       gen.disabled = true;
@@ -213,6 +253,7 @@
       html += '<details class="px-block px-fold sa-card"><summary>Historique des contrôles</summary><ul class="sa-hist">' +
         hist.map((h) => '<li><span>' + esc(fmtWhen(h.created_at)) + '</span><span class="sa-pill ' + (STATUS[h.status] || STATUS.warn)[1] + '">' + esc(h.score == null ? "–" : h.score) + "/100</span><span>" + esc(h.summary || "") + "</span></li>").join("") + "</ul></details>";
     }
+    html += visibilityHtml(d.visibility);
     html += '<section class="px-block sa-card"><h2>À venir</h2><p class="sa-meta">Ces étapes ne sont pas encore actives ; elles seront ajoutées une par une.</p><ul class="sa-planned">' +
       PLANNED.map((p) => "<li><strong>" + esc(p[0]) + "</strong><span>" + esc(p[1]) + "</span></li>").join("") + "</ul></section>";
     container.innerHTML = html;
