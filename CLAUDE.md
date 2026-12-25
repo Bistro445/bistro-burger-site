@@ -244,10 +244,10 @@ Plan en 5 phases ; **phases 1 et 2 faites** (3 à 5 à faire) :
 - **Piège corrigé le 25/12/2026 : tâches de fond jamais démarrées sur Hostinger.** Hostinger charge `server.js` par un lanceur : `require.main === module` y est faux, donc
   le rafraîchissement des données toutes les 5 min, `instagram.maintain` et le SEO ne tournaient pas (lastDataRefresh figé sur l'heure de démarrage de /healthz).
   `startBackgroundJobs()` les lance maintenant dans tous les cas (sauf NODE_ENV=test). Vérifier : `lastDataRefresh` de /healthz doit avancer de 5 min en 5 min.
-- À faire ensuite : phase 3 suivi Google (positions Serper, Search Console via compte de service Google) ; phase 4 visibilité IA
-  (questions hebdomadaires, citation du restaurant) ; phase 5 ajustements proposés (titres, descriptions, FAQ, maillage) appliqués sur clic.
-  Les brouillons ne vont JAMAIS dans `site_content` (recopié dans data.generated.js public) : table dédiée.
-- Points relevés le 21/12 (non corrigés) : titre de l'accueil à 69 caractères, description de /noel à 220.
+- **Phases 3 à 5** (25/12/2026) : `lib/seoVisibility.js`, une mesure par semaine (après 5 h Paris, planificateur de seoAuto ; `SEO_VISIBILITY=off` coupe ; l'IA se retente chaque jour si elle a échoué).
+  Positions : 10 recherches (liste `KEYWORDS`) via Serper (gl fr, location Gardanne, 20 résultats), kind `positions`. Test IA : 5 questions à Gemini sans recherche (indicateur de notoriété, pas un classement), kind `ia`.
+  Ajustements proposés (`buildProposals`) : positions faibles, marque non première, IA qui ne cite pas le site, avertissements techniques ; bouton « Rédiger un brouillon » = brouillon d'article à valider. Rien n'est appliqué seul.
+  Premières positions mesurées le 25/12 : 1re place sur burger/plat du jour, 5e brasserie, 7e restaurant Gardanne, absent sur traiteur. Search Console : facultatif, demande un compte de service Google créé par l'utilisateur (non fait).
 
 ## Déploiement
 Hébergeur : Hostinger (application Node.js), déploiement depuis GitHub. **Aucun environnement de test en
