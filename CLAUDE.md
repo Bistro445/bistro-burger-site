@@ -221,7 +221,7 @@ fichier public `data.generated.js`. Mise en service : exécuter **une seule fois
 ## SEO automatique (ajouté le 21/12/2026, demande du restaurant : « un véritable système H24 »)
 Décisions du 21/12/2026 : **brouillons à valider** (rien n'est publié ni modifié sans clic de l'admin), priorités = articles de blog,
 santé technique, visibilité IA, position Google ; **gratuit uniquement** (Serper, Gemini 20 demandes/jour, Search Console, PageSpeed).
-Plan en 5 phases ; seule la **phase 1 est faite** :
+Plan en 5 phases ; **phases 1 et 2 faites** (3 à 5 à faire) :
 - **Phase 1 – contrôle technique de nuit** : `lib/seoAuto.js` (planificateur lancé par server.js ; au démarrage + toutes les 30 min il vérifie
   si un contrôle est dû : un par nuit vers 4 h Paris, rattrapage après arrêt ; `SEO_AUTO=off` coupe tout). Le serveur visite les pages du
   sitemap : code, titre, description, canonique, H1, JSON-LD, noindex, images sans alt, liens internes cassés, plat du jour lisible (accueil,
@@ -229,8 +229,22 @@ Plan en 5 phases ; seule la **phase 1 est faite** :
   Score = 100 − 15 par problème − 3 par point à améliorer. E-mail aux admins seulement pour les NOUVEAUX problèmes. **Il ne modifie rien.**
   Admin : rubrique « SEO automatique » (public/admin/seo-auto.js, api/admin/seo-auto.js : GET état, POST {action:"run"} en arrière-plan).
   Historique dans la table `seo_runs` (scripts/seo-auto.sql, **exécuté le 21/12/2026** dans Supabase, droits service_role compris) ; sans elle, en mémoire.
-- À faire ensuite : phase 2 brouillons d'articles hebdomadaires (Serper + Gemini, données du site seulement, filtres anti-invention, bouton Valider
-  → clé `blog`, puis ping IndexNow) ; phase 3 suivi Google (positions Serper, Search Console via compte de service Google) ; phase 4 visibilité IA
+- **Phase 2 – brouillons d'articles** (25/12/2026) : `lib/seoArticles.js`. Un brouillon par semaine (après 13 h Paris, jamais deux en attente ; `SEO_ARTICLES=off` coupe) ou à la
+  demande (bouton + champ « Sujet »). Sujet = liste SEEDS non encore traitée (ignorée si la fiche ne contient pas les mots `needs`) ; questions Google via Serper ;
+  Gemini reçoit la FICHE OFFICIELLE (llms.txt + burgers + offres + carte du site EN LIGNE) et rédige du JSON (title, seoTitle, seoDesc, excerpt, imgAlt, body HTML) ;
+  `sanitizeBody` ne garde que p/h2/h3/ul/ol/li/strong/em/br et les liens internes autorisés ; `runChecks` refuse (erreur rouge, publication bloquée) : prix, horaires,
+  numéros de téléphone ou chiffres d'avis absents de la fiche, « meilleur », récompenses, halal, sans gluten, bio…, dates de création, article trop court. Un
+  nouvel essai est fait une fois avec les corrections. Brouillons dans `seo_runs` (kind `article`, status `a_valider`/`publie`/`rejete`, details = post + contrôles).
+  Admin : aperçu Google, contrôles, texte lisible, « Modifier le texte » (revérifié), « Valider et publier » (écrit `blog` comme l'admin Blog : nouvel article en tête,
+  date du jour, puis rafraîchit les données et prévient IndexNow : clé = hash public servi par `/seo-indexnow.txt`), « Rejeter ». Jamais de publication seule.
+  **Non testé avec un vrai texte de Gemini** au 25/12 (Gemini indisponible : erreurs 5xx puis délais dépassés, même sur le modèle de secours `gemini-4-hydrogen`).
+- **Gemini, constats du 25/12/2026** : modèle `gemini-helium` payant ≈ 1,50 $ / 1 M de jetons en entrée et 7,50 $ en sortie (page officielle, aistudio.google.com/docs/pricing) ;
+  descriptions et articles essaient `gemini-4-hydrogen` (gratuit aussi) si le premier renvoie 5xx/404 ; l'API des descriptions affiche l'erreur du PREMIER fournisseur
+  (Gemini), plus celle de Mistral (inactif).
+- **Piège corrigé le 25/12/2026 : tâches de fond jamais démarrées sur Hostinger.** Hostinger charge `server.js` par un lanceur : `require.main === module` y est faux, donc
+  le rafraîchissement des données toutes les 5 min, `instagram.maintain` et le SEO ne tournaient pas (lastDataRefresh figé sur l'heure de démarrage de /healthz).
+  `startBackgroundJobs()` les lance maintenant dans tous les cas (sauf NODE_ENV=test). Vérifier : `lastDataRefresh` de /healthz doit avancer de 5 min en 5 min.
+- À faire ensuite : phase 3 suivi Google (positions Serper, Search Console via compte de service Google) ; phase 4 visibilité IA
   (questions hebdomadaires, citation du restaurant) ; phase 5 ajustements proposés (titres, descriptions, FAQ, maillage) appliqués sur clic.
   Les brouillons ne vont JAMAIS dans `site_content` (recopié dans data.generated.js public) : table dédiée.
 - Points relevés le 21/12 (non corrigés) : titre de l'accueil à 69 caractères, description de /noel à 220.
