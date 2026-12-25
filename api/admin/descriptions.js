@@ -369,7 +369,7 @@ module.exports = async (req, res) => {
     ? "\n\nRésultats de la recherche Google. Appuie-toi dessus pour expliquer ce qu'EST chaque élément ; si un extrait ne correspond pas à cet élément du plat, ignore-le ; n'ajoute aucune information qui n'y figure pas et qui n'est pas dans l'intitulé :\n" +
       sources.map((s) => "- " + s.term + " (" + s.page + ") : " + s.text).join("\n")
     : "\n\nAucun résultat de recherche : n'explique que ce dont tu es certain.");
-  let last;
+  let last; // 25/12/2026 : on garde l'erreur du PREMIER fournisseur (Gemini), pas celle du dernier (Mistral, inactif) : c'est la vraie raison.
   for (const [name, key, ask, model] of providers) {
     try {
       const meta = {};
@@ -378,7 +378,7 @@ module.exports = async (req, res) => {
       return;
     } catch (err) {
       if (!(err instanceof Fail)) console.error("[descriptions] " + name + " injoignable : " + err.message);
-      last = err instanceof Fail ? err : new Fail("Le serveur n'arrive pas à joindre l'IA. Réessayez dans une minute.");
+      if (!last) last = err instanceof Fail ? err : new Fail("Le serveur n'arrive pas à joindre l'IA. Réessayez dans une minute.");
     }
   }
   res.status(last.code === "refusal" ? 422 : 503).json({ error: last.message, code: last.code });
