@@ -274,6 +274,14 @@
     }
 
     document.getElementById("bdm-item-form").addEventListener("input", scheduleDraftSave);
+    if (window.attachFicheIA) {
+      window.attachFicheIA({
+        input: document.getElementById("bdm-f-desc"),
+        getName: () => document.getElementById("bdm-f-name").value,
+        getSource: () => document.getElementById("bdm-f-ingredients").value,
+        rubrique: "Burger du moment",
+      });
+    }
     document.getElementById("bdm-item-form").addEventListener("change", scheduleDraftSave);
 
     stopDraftTicker();

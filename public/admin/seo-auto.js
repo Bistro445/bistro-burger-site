@@ -65,7 +65,7 @@
       (warns.length ? '<h3 class="sa-h">À améliorer (' + warns.length + ')</h3><ul class="sa-list">' + warns.map(item).join("") + "</ul>" : "");
   }
 
-  const REASONS = { no_key: "Aucune clé Gemini n'est installée.", quota: "Le quota gratuit de Gemini est atteint (il se remet à zéro chaque matin vers 9 h)." };
+  const REASONS = { no_key: "Aucune clé Gemini n'est installée.", quota: "La limite d'utilisation de Gemini est atteinte pour le moment." };
 
   function checksHtml(list) {
     const errs = list.filter((c) => c.level === "error"), warns = list.filter((c) => c.level === "warn");

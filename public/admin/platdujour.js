@@ -328,6 +328,13 @@
     }
 
     document.getElementById("pdj-form").addEventListener("input", schedulePlatDraftSave);
+    if (window.attachFicheIA) {
+      window.attachFicheIA({ input: document.getElementById("pdj-desc"), getName: () => document.getElementById("pdj-title").value, plat: true });
+      container.querySelectorAll('[id^="sug-desc-"]').forEach((input) => {
+        const title = document.getElementById(input.id.replace("desc", "title"));
+        window.attachFicheIA({ input, getName: () => title.value, plat: true });
+      });
+    }
 
     document.getElementById("pdj-form").addEventListener("submit", async (e) => {
       e.preventDefault();

@@ -55,6 +55,13 @@ module.exports = async (req, res) => {
       }
       return;
     }
+    // Améliorer un article existant (éditeur du blog, public/admin/blog-ia.js).
+    if (action === "improve") {
+      try { res.status(202).json({ job: seoArticles.startImprove(body.post, String(body.slug || ""), body.precisions) }); }
+      catch (e) { res.status(429).json({ error: e.message || "Échec." }); }
+      return;
+    }
+    if (action === "improve_status") { res.status(200).json(seoArticles.improveStatus(String(body.job || ""))); return; }
     if (action === "originality") {
       // Vérifie un texte quelconque (collé dans l'admin ou par un test) : plagiat web + ressemblance avec nos articles.
       try {

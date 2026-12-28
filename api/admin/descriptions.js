@@ -16,7 +16,7 @@
 // en 4 lignes au plus sur la story (≈ 180 caractères ; MAX_CHARS).
 const { createClient } = require("@supabase/supabase-js");
 
-const GEMINI_MODEL = (process.env.GEMINI_MODEL || "gemini-helium").trim();
+const { MODELS: GEMINI_MODELS, STANDARD_MODEL: GEMINI_MODEL, isPremium } = require("../../lib/geminiModels");
 const OPENAI_MODEL = (process.env.OPENAI_MODEL || "gpt-5.4-mini").trim();
 const MISTRAL_MODEL = (process.env.MISTRAL_MODEL || "mistral-small-latest").trim();
 
@@ -206,26 +206,34 @@ async function askGemini(key, userMsg, meta) {
     systemInstruction: { parts: [{ text: SYSTEM }] },
     contents: [{ role: "user", parts: [{ text: userMsg }] }],
     ...(search ? { tools: [{ google_search: {} }] } : {}),
-    generationConfig: { temperature: 0.6, ...(think ? { thinkingConfig: { thinkingLevel: "minimal" } } : {}) },
+    generationConfig: { temperature: 0.6, ...(think ? { thinkingConfig: { thinkingLevel: think } } : {}) },
   });
   // 21/12/2026 : l'outil « google_search » de Gemini est refusé (429) sur le plan gratuit : la recherche est faite par le
   // serveur (lookupSources, Wikipédia) et donnée dans la demande. Réflexion « minimale » : réponse en quelques secondes.
   // 25/12/2026 : le modèle principal renvoyait des erreurs 5xx en continu côté Google ; second modèle gratuit en secours (Gemini Hydrogen).
-  const models = [GEMINI_MODEL].concat(GEMINI_MODEL === "gemini-4-hydrogen" ? [] : ["gemini-4-hydrogen"]);
+  // 28/12/2026 : modèle premium en premier (lib/geminiModels.js) ; refusé pour une autre raison que la clé, on passe au suivant.
   let r, data;
-  for (const m of models) {
-    ({ r, data } = await post(urlFor(m), { "x-goog-api-key": key }, body(false, true), 30000));
+  for (const m of GEMINI_MODELS) {
+    meta.model = m;
+    try {
+      ({ r, data } = await post(urlFor(m), { "x-goog-api-key": key }, body(false, isPremium(m) ? "low" : "minimal"), 30000));
+    } catch (e) {
+      if (!isPremium(m)) throw e;
+      console.error("[descriptions] modèle " + m + " injoignable : " + e.message);
+      continue;
+    }
     // Réflexion « minimale » refusée par Google (modèle sans ce réglage) : nouvel essai sans aucun réglage.
-    if (!r.ok && r.status === 400) ({ r, data } = await post(urlFor(m), { "x-goog-api-key": key }, body(false, false), 30000));
-    if (r.ok || !(r.status >= 500 || r.status === 404)) break;
+    if (!r.ok && r.status === 400) ({ r, data } = await post(urlFor(m), { "x-goog-api-key": key }, body(false, ""), 30000));
+    if (r.ok || !(r.status >= 500 || r.status === 404 || (isPremium(m) && r.status !== 401))) break;
     console.error("[descriptions] modèle " + m + " indisponible (" + r.status + ") : essai du suivant");
   }
   if (!r.ok) {
     const e = (data && data.error) || {};
     console.error("[descriptions] Gemini a répondu " + r.status + " : " + JSON.stringify({ status: e.status, message: e.message }));
     if (/api key not valid|API_KEY_INVALID/i.test(e.message || "") || r.status === 401) throw new Fail("La clé Gemini n'est pas valable (refusée par Google). Remplacez-la dans Hostinger : variable GEMINI_API_KEY.", "bad_key");
+    if (r.status === 402) throw new Fail("Le crédit Gemini est épuisé : rechargez-le sur aistudio.google.com.", "quota");
     if (r.status === 403) throw new Fail("La clé Gemini n'a pas le droit d'utiliser ce service. Vérifiez-la sur aistudio.google.com.", "bad_key");
-    if (r.status === 429) throw new Fail("Le quota gratuit de Gemini est atteint pour le moment. Réessayez dans une minute (ou demain si c'est le quota du jour).", "quota");
+    if (r.status === 429) throw new Fail("La limite d'utilisation de Gemini est atteinte pour le moment. Réessayez dans une minute (ou demain si c'est le quota du jour).", "quota");
     if (r.status === 404) throw new Fail("Le modèle « " + GEMINI_MODEL + " » n'est pas disponible pour cette clé Gemini.");
     if (r.status >= 500) throw new Fail("Le service Gemini est momentanément indisponible. Réessayez dans une minute.");
     throw new Fail("Gemini n'a pas pu écrire les descriptions.");
@@ -381,7 +389,7 @@ module.exports = async (req, res) => {
     try {
       const meta = {};
       const list = toList(await ask(key, fullMsg, meta), titre);
-      res.status(200).json({ list, provider: name, model, search: sources.length > 0, sources: sources.map((s) => s.page) });
+      res.status(200).json({ list, provider: name, model: meta.model || model, premium: isPremium(meta.model), search: sources.length > 0, sources: sources.map((s) => s.page) });
       return;
     } catch (err) {
       if (!(err instanceof Fail)) console.error("[descriptions] " + name + " injoignable : " + err.message);

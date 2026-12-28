@@ -240,7 +240,7 @@
     try {
       const r = await fetch("/api/admin/descriptions", { method: "POST", headers, body: JSON.stringify({ titre, avoid: same && prev.ai ? prev.list : [] }) });
       const j = await r.json().catch(() => ({}));
-      if (r.ok && Array.isArray(j.list) && j.list.length) list = j.list;
+      if (r.ok && Array.isArray(j.list) && j.list.length) { list = j.list; note = j.premium ? "Rédigé avec le modèle premium." : ""; }
       else reason = j.code === "no_key" ? "Aucune clé d'IA n'est installée sur le serveur." : j.error || "";
     } catch { /* repli ci-dessous */ }
     if (!list) {
@@ -254,7 +254,7 @@
     }
     if (titre !== p.titre.trim()) return; // l'intitulé a changé pendant l'attente : on ne mélange pas
     if (list) {
-      gens.set(p, { list, version, titre, ai: true });
+      gens.set(p, { list, version, titre, ai: true, note });
     } else if (window.PlatDescriptions) {
       // Propositions sans étiquette (plus de « Simple / Soutenue / Détaillée » : demande du 09/12/2026).
       gens.set(p, { list: window.PlatDescriptions.propose(p.titre, version, web), version, titre, note });

@@ -1,5 +1,6 @@
 "use strict";
-/* Aide à la rédaction par IA dans les fiches « Les burgers » et « La carte » (api/admin/fiche-ia.js).
+/* Aide à la rédaction par IA dans les fiches burgers, carte, burger du moment et offres (api/admin/fiche-ia.js), et dans
+   l'écran « Plat du jour » (mode « plat » : api/admin/descriptions.js, à partir de l'intitulé seul).
    Une proposition choisie remplit seulement le champ Description : rien n'est publié avant « Enregistrer ». */
 (() => {
   const el = (tag, cls, text) => {
@@ -9,8 +10,9 @@
     return n;
   };
 
-  // input : champ Description ; getName : nom du plat ; rubrique : catégorie de la carte.
-  window.attachFicheIA = ({ input, getName, rubrique }) => {
+  // input : champ Description ; getName : nom du plat ; rubrique : catégorie de la carte ; getSource : ingrédients saisis dans un
+  // autre champ (burger du moment) ; plat : true pour le plat du jour.
+  window.attachFicheIA = ({ input, getName, rubrique, getSource, plat, exemple }) => {
     const original = input.value.trim(); // la fiche d'origine reste la source, même après avoir choisi une proposition
     let proposed = [];
 
@@ -20,14 +22,15 @@
     const facts = el("input", "field");
     facts.id = input.id + "-ia-precisions";
     facts.autocomplete = "off";
-    facts.placeholder = "Cuisson, origine de la viande, ce qui est fait maison…";
+    facts.placeholder = exemple || "Cuisson, origine de la viande, ce qui est fait maison…";
     label.htmlFor = facts.id;
     const btn = el("button", "btn-secondary", "✨ Améliorer avec l'IA");
     btn.type = "button";
     btn.style.marginTop = "12px";
     const status = el("p", "dashboard-note", "L'IA reprend uniquement ce que vous avez écrit. Vous choisissez, puis vous enregistrez.");
     const results = el("div");
-    box.append(label, facts, btn, status, results);
+    if (plat) status.textContent = "L'IA explique le plat à partir de son intitulé. Vous choisissez, puis vous enregistrez.";
+    box.append(...(plat ? [] : [label, facts]), btn, status, results);
     input.insertAdjacentElement("afterend", box);
 
     // Les précisions ne font pas partie du brouillon ; Entrée ne doit pas enregistrer la fiche.
@@ -56,26 +59,28 @@
 
     btn.addEventListener("click", async () => {
       const current = input.value.trim();
-      const desc = proposed.includes(current) ? original : current;
+      const previous = proposed.includes(current) ? original : current;
+      const desc = (getSource && getSource().trim()) || previous;
       btn.disabled = true;
       status.textContent = "Rédaction en cours…";
       try {
         const headers = await window.adminAuth.authHeader();
-        const res = await fetch("/api/admin/fiche-ia", {
+        const res = await fetch(plat ? "/api/admin/descriptions" : "/api/admin/fiche-ia", {
           method: "POST",
           headers: Object.assign({ "Content-Type": "application/json" }, headers),
-          body: JSON.stringify({ nom: getName(), rubrique, desc, precisions: facts.value, avoid: proposed.slice(-6) }),
+          body: JSON.stringify(plat ? { titre: getName(), avoid: proposed.slice(-6) } : { nom: getName(), rubrique, desc, precisions: facts.value, avoid: proposed.slice(-6) }),
         });
         const json = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(json.error || "L'IA n'a pas répondu. Réessayez dans une minute.");
-        proposed = proposed.concat(json.list.map((p) => p.text));
+        const list = json.list.map((p) => (typeof p === "string" ? { text: p, manque: [] } : p));
+        proposed = proposed.concat(list.map((p) => p.text));
         results.replaceChildren(
-          ...json.list.map((p) => card(p.text, p.manque.length ? "À vérifier, semble oublié : " + p.manque.join(", ") : "", () => use(p.text))),
-          ...(desc ? [card("↺ Remettre : " + desc, "", () => use(desc))] : [])
+          ...list.map((p) => card(p.text, p.manque.length ? "À vérifier, semble oublié : " + p.manque.join(", ") : "", () => use(p.text))),
+          ...(previous ? [card("↺ Remettre : " + previous, "", () => use(previous))] : [])
         );
         status.textContent = json.premium
           ? "Rédigé avec le modèle premium. Cliquez sur un texte pour l'utiliser."
-          : "Rédigé avec le modèle gratuit (premium non disponible : " + json.reason + ") Cliquez sur un texte pour l'utiliser.";
+          : "Rédigé avec le modèle standard (premium non disponible" + (json.reason ? " : " + json.reason : "") + ") Cliquez sur un texte pour l'utiliser.";
         btn.textContent = "✨ Autres propositions";
       } catch (err) {
         status.textContent = err.message;

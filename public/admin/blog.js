@@ -814,6 +814,25 @@
     initEditor(bodyHtml);
     updateSeo();
 
+    if (window.attachBlogIA) {
+      const inputs = { title: "bl-title", excerpt: "bl-excerpt", keyword: "bl-keyword", seoTitle: "bl-seotitle", seoDesc: "bl-seodesc", imgAlt: "bl-imgalt" };
+      window.attachBlogIA({
+        before: document.getElementById("bl-form"),
+        slug: existing ? existing.slug : "",
+        read: readEditFields,
+        clean: sanitizeHtml,
+        apply(f) {
+          Object.keys(inputs).forEach((k) => { if (typeof f[k] === "string") document.getElementById(inputs[k]).value = f[k]; });
+          if (typeof f.body === "string") {
+            if (state.quill) state.quill.clipboard.dangerouslyPasteHTML(sanitizeHtml(f.body));
+            else document.getElementById("bl-body-fallback").value = f.body;
+          }
+          scheduleDraftSave();
+          updateSeo();
+        },
+      });
+    }
+
     const seoOpenBtn = document.getElementById("bl-seo-open");
     if (seoOpenBtn) {
       seoOpenBtn.addEventListener("click", () => {

@@ -230,6 +230,13 @@ fichier public `data.generated.js`. Mise en service : exécuter **une seule fois
   automatique sur les modèles gratuits, l'admin affiche lequel a servi. Seules sources : la fiche + le champ « Précisions » (pas de
   recherche web). Mots et chiffres absents de la fiche refusés ; ingrédient oublié signalé. Rien n'est publié avant « Enregistrer ».
 
+- **Premium partout (28/12/2026)** : `lib/geminiModels.js` donne l'ordre des modèles (premium, puis standards) à fiche-ia, descriptions
+  (plat du jour, suggestions) et seoArticles ; `GEMINI_PREMIUM_MODEL=off` dans Hostinger = retour aux modèles standards. Le test de visibilité
+  IA garde le modèle standard. Bouton IA aussi dans Offres, Burger du moment et l'ancien écran « Plat du jour ».
+- **Blog, « Améliorer cet article »** (public/admin/blog-ia.js, `improve` dans lib/seoArticles.js) : réécrit un article existant (texte, titres,
+  descriptions) avec les mêmes contrôles que les brouillons ; l'article d'origine compte comme source. En arrière-plan (numéro de demande en
+  mémoire). Les photos du texte sont conservées, l'adresse de l'article ne change jamais. Rien n'est publié avant « Enregistrer ».
+
 ## SEO automatique (ajouté le 21/12/2026, demande du restaurant : « un véritable système H24 »)
 Décisions du 21/12/2026 : **brouillons à valider** (rien n'est publié ni modifié sans clic de l'admin), priorités = articles de blog,
 santé technique, visibilité IA, position Google ; **gratuit uniquement** (Serper, Gemini 20 demandes/jour, Search Console, PageSpeed).

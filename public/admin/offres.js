@@ -242,6 +242,16 @@
       render();
     });
 
+    if (window.attachFicheIA) {
+      const val = (id) => document.getElementById(id).value.trim();
+      window.attachFicheIA({
+        input: document.getElementById("o-desc"),
+        getName: () => [val("o-tag"), val("o-title"), val("o-price")].filter(Boolean).join(" : "),
+        rubrique: "Offre du restaurant (ce n'est pas un plat)",
+        exemple: "Conditions, jours, sur place ou à emporter…",
+      });
+    }
+
     document.getElementById("o-form").addEventListener("submit", async (e) => {
       e.preventDefault();
       const newOffer = {

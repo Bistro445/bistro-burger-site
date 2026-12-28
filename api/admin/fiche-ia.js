@@ -1,11 +1,10 @@
 // Descriptions des burgers et des plats de la carte par IA (ajouté le 28/12/2026, demande du restaurant : « version premium »).
-// Appelé par public/admin/fiche-ia.js (rubriques « Les burgers » et « La carte »). Rien n'est enregistré ici.
+// Appelé par public/admin/fiche-ia.js (burgers, carte, burger du moment, offres). Rien n'est enregistré ici.
 // Modèle premium de Google d'abord (clé GEMINI_API_KEY avec facturation activée) ; s'il est refusé (clé gratuite, crédit
 // épuisé, panne), repli sur les modèles gratuits. Les seules sources sont ce que le restaurant a écrit dans la fiche.
 const { createClient } = require("@supabase/supabase-js");
 
-const PREMIUM_MODEL = (process.env.GEMINI_PREMIUM_MODEL || "gemini-4-carbon").trim();
-const FREE_MODELS = ["gemini-helium", "gemini-4-hydrogen"];
+const { MODELS, isPremium } = require("../../lib/geminiModels");
 const MAX_CHARS = 240;
 
 async function requireUser(req) {
@@ -39,6 +38,7 @@ const SYSTEM = [
   "- Pas de formule de vente (généreux, savoureux, gourmand, délicieux, incontournable, laissez-vous tenter…), pas de « nous » ni « vous »,",
   "  pas de question, de point d'exclamation, d'emoji ni de prix. Ne recommence pas par le nom du plat.",
   "- Organise l'information : l'élément principal d'abord, puis la garniture, puis la sauce ou l'accompagnement.",
+  "- Pour une offre : garde chaque condition (jours, justificatif, limites) avec son sens exact.",
   "Français correct, phrases naturelles et précises.",
   "",
   "Trois propositions : « courte » (100 caractères au plus si la liste d'ingrédients le permet), « moyenne » (170 au plus), « complete » (" + (MAX_CHARS - 20) + " au plus).",
@@ -137,7 +137,7 @@ module.exports = async (req, res) => {
   ].join("\n") + (avoid.length ? "\n\nPropose d'autres tournures que celles-ci :\n- " + avoid.join("\n- ") : "");
 
   let reason = ""; // raison du refus du modèle premium
-  for (const model of [...new Set([PREMIUM_MODEL, ...FREE_MODELS])]) {
+  for (const model of MODELS) {
     let out;
     try { out = await askGemini(key, model, userMsg); } catch (e) {
       console.error("[fiche-ia] " + model + " injoignable : " + e.message);
@@ -146,7 +146,7 @@ module.exports = async (req, res) => {
     if (out.status === 200) {
       const list = toList(out.text, fiche);
       if (list.length) {
-        res.status(200).json({ list, premium: model === PREMIUM_MODEL, model, reason });
+        res.status(200).json({ list, premium: isPremium(model), model, reason });
         return;
       }
       if (!reason) reason = "Les propositions de l'IA ne respectaient pas la fiche.";
