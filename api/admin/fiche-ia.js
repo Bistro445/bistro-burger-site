@@ -97,12 +97,14 @@ async function askGemini(key, model, userMsg) {
   if (!r.ok) {
     const e = (data && data.error) || {};
     console.error("[fiche-ia] " + model + " a répondu " + r.status + " : " + JSON.stringify({ status: e.status, message: e.message }).slice(0, 400));
-    return { status: /api key not valid|API_KEY_INVALID/i.test(e.message || "") ? 401 : r.status };
+    return { status: /api key not valid|API_KEY_INVALID/i.test(e.message || "") ? 401 : r.status, free: r.status === 429 && /free[_-]?tier/i.test(JSON.stringify(e)) };
   }
   const cand = data && data.candidates && data.candidates[0];
   return { status: 200, text: ((cand && cand.content && cand.content.parts) || []).filter((p) => !p.thought).map((p) => p.text || "").join("") };
 }
 
+// Google nomme la limite atteinte (« …FreeTier ») : on sait alors que la clé appartient à un projet sans facturation.
+const FREE_KEY = "Google répond que cette clé est en formule gratuite : elle n'appartient pas au projet payé, ou le paiement n'est pas encore actif.";
 const REASONS = {
   401: "La clé Gemini n'est pas valable : remplacez-la dans Hostinger (GEMINI_API_KEY).",
   402: "Le crédit Gemini est épuisé : rechargez-le sur aistudio.google.com.",
@@ -137,12 +139,14 @@ module.exports = async (req, res) => {
   ].join("\n") + (avoid.length ? "\n\nPropose d'autres tournures que celles-ci :\n- " + avoid.join("\n- ") : "");
 
   let reason = ""; // raison du refus du modèle premium
+  const tried = []; // réponse de Google pour chaque modèle, affichée à l'admin en cas d'échec complet
   for (const model of MODELS) {
     let out;
     try { out = await askGemini(key, model, userMsg); } catch (e) {
       console.error("[fiche-ia] " + model + " injoignable : " + e.message);
       out = { status: 0 };
     }
+    tried.push(model + " : " + (out.status || "injoignable") + (out.free ? " (formule gratuite)" : ""));
     if (out.status === 200) {
       const list = toList(out.text, fiche);
       if (list.length) {
@@ -150,8 +154,9 @@ module.exports = async (req, res) => {
         return;
       }
       if (!reason) reason = "Les propositions de l'IA ne respectaient pas la fiche.";
-    } else if (!reason) reason = REASONS[out.status] || "Gemini est momentanément indisponible.";
+    } else if (!reason) reason = (out.free && FREE_KEY) || REASONS[out.status] || "Gemini est momentanément indisponible.";
     if (out.status === 401) break;
   }
-  res.status(503).json({ error: reason + " Réessayez dans une minute." });
+  // Les 4 derniers caractères suffisent à reconnaître la clé dans AI Studio, sans la révéler (réservé aux admins connectés).
+  res.status(503).json({ error: reason + " Clé utilisée par le site : se termine par « " + key.slice(-4) + " ». Détail : " + tried.join(" ; ") + "." });
 };
