@@ -5,6 +5,7 @@
 const { createClient } = require("@supabase/supabase-js");
 
 const { MODELS, isPremium, geminiKey, geminiKeyName } = require("../../lib/geminiModels");
+const { ALLERGENES, allergenesDe } = require("../_lib/allergenes");
 const MAX_CHARS = 240;
 
 async function requireUser(req) {
@@ -77,14 +78,45 @@ function toList(text, fiche) {
     .map((t) => ({ text: t, manque: missingIngredients(fiche.desc, t) }));
 }
 
-async function askGemini(key, model, userMsg) {
+// ---- Mode « ingredients » (28/12/2026, public/admin/ingredients-ia.js) : liste proposée, vérifiée par le restaurant avant affichage.
+const INGREDIENTS_SYSTEM = [
+  "Tu établis la liste des ingrédients d'un plat de Bistro Burger, un restaurant de Gardanne, avec leurs allergènes.",
+  "Des clients allergiques s'y fieront après vérification par le restaurant : sois exact et prudent.",
+  "- Reprends TOUS les ingrédients de la fiche (nom, description, précisions), un par élément, dans l'ordre où on les rencontre.",
+  "- N'ajoute aucun ingrédient absent de la fiche et ne décompose pas une préparation : « sauce tartare maison » reste un seul élément.",
+  "- Nom court avec les mots de la fiche (« Double cheddar », « Compotée d'oignons maison »), majuscule au début, sans quantité pour x personnes ni prix.",
+  "- « presents » : allergènes contenus à coup sûr dans cet ingrédient par nature (cheddar : Lait ; pain : Gluten).",
+  "- « possibles » : allergènes qui dépendent de la recette ou de la marque (pain, panure, sauce, charcuterie). Dans le doute, mets-les ici.",
+  "- Allergènes autorisés, écrits exactement ainsi : " + ALLERGENES.join(", ") + ".",
+  'Réponds uniquement avec un objet JSON : {"ingredients": [{"nom": "…", "presents": ["…"], "possibles": ["…"]}]}.',
+].join("\n");
+
+function toIngredients(text, fiche) {
+  const raw = String(text || "");
+  let out;
+  try { out = JSON.parse(raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1)); } catch { return null; }
+  const source = flat([fiche.nom, fiche.desc, fiche.precisions].join(" "));
+  const seen = new Set();
+  const items = (Array.isArray(out && out.ingredients) ? out.ingredients : []).map((x) => {
+    const n = String((x && x.nom) || "").replace(/\s+/g, " ").trim().slice(0, 80);
+    return Object.assign({ n }, allergenesDe(n, [].concat((x && x.presents) || []), [].concat((x && x.possibles) || [])));
+  }).filter(({ n }) => {
+    const words = flat(n).split(/[^a-z]+/).filter((w) => w.length > 2 && !["des", "les", "aux", "une", "avec"].includes(w));
+    if (!words.length || seen.has(flat(n))) return false;
+    seen.add(flat(n));
+    return words.every((w) => source.includes(w.slice(0, Math.max(3, Math.min(5, w.length - 1))))); // rien qui ne soit pas dans la fiche
+  }).slice(0, 30);
+  return items.length ? { items, manque: missingIngredients(fiche.desc, items.map((i) => i.n).join(", ")) } : null;
+}
+
+async function askGemini(key, model, userMsg, system) {
   const url = "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent";
   const send = async (think) => {
     const r = await fetch(url, {
       method: "POST",
       headers: { "content-type": "application/json", "x-goog-api-key": key },
       body: JSON.stringify({
-        systemInstruction: { parts: [{ text: SYSTEM }] },
+        systemInstruction: { parts: [{ text: system }] },
         contents: [{ role: "user", parts: [{ text: userMsg }] }],
         generationConfig: Object.assign({ responseMimeType: "application/json", maxOutputTokens: 4096 }, think ? { thinkingConfig: { thinkingLevel: "low" } } : {}),
       }),
@@ -130,6 +162,7 @@ module.exports = async (req, res) => {
   if (!key) { res.status(503).json({ error: "Aucune clé Gemini n'est installée sur le serveur (GEMINI_API_KEY dans Hostinger)." }); return; }
   if (tooMany(user.id)) { res.status(429).json({ error: "Beaucoup de demandes cette heure-ci. Réessayez un peu plus tard." }); return; }
 
+  const ingredients = body.mode === "ingredients";
   const avoid = (Array.isArray(body.avoid) ? body.avoid : []).map((s) => read(s, 300)).filter(Boolean).slice(0, 6);
   const userMsg = [
     "Nom : " + fiche.nom,
@@ -142,13 +175,18 @@ module.exports = async (req, res) => {
   const tried = []; // réponse de Google pour chaque modèle, affichée à l'admin en cas d'échec complet
   for (const model of MODELS) {
     let out;
-    try { out = await askGemini(key, model, userMsg); } catch (e) {
+    try { out = await askGemini(key, model, userMsg, ingredients ? INGREDIENTS_SYSTEM : SYSTEM); } catch (e) {
       console.error("[fiche-ia] " + model + " injoignable : " + e.message);
       out = { status: 0 };
     }
     tried.push(model + " : " + (out.status || "injoignable") + (out.free ? " (formule gratuite)" : ""));
     if (out.status === 200) {
-      const list = toList(out.text, fiche);
+      const found = ingredients && toIngredients(out.text, fiche);
+      if (found) {
+        res.status(200).json(Object.assign(found, { premium: isPremium(model), model, reason }));
+        return;
+      }
+      const list = ingredients ? [] : toList(out.text, fiche);
       if (list.length) {
         res.status(200).json({ list, premium: isPremium(model), model, reason });
         return;

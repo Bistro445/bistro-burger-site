@@ -514,6 +514,23 @@
   /* ---------------------------------------------------------------- */
   /* Burgers carousel                                                   */
   /* ---------------------------------------------------------------- */
+  // Ingrédients en cellules sous la description (admin, 28/12/2026). Les allergènes ne sortent que vérifiés par le restaurant (allergOk).
+  function ingredientCells(item) {
+    const list = (Array.isArray(item.ingredients) ? item.ingredients : []).filter((r) => r && r.n);
+    if (!list.length) return null;
+    const ok = item.allergOk === true;
+    const wrap = el("div", { "data-ingredients": "", style: "margin-top:2px;" });
+    wrap.appendChild(el("ul", { "aria-label": "Ingrédients", style: "list-style:none; margin:0; padding:0; display:flex; flex-wrap:wrap; gap:6px;" },
+      list.map((r) => {
+        const a = ok && Array.isArray(r.a) ? r.a : [];
+        return `<li style="flex:1 1 104px; display:flex; flex-direction:column; justify-content:center; gap:3px; min-width:0; padding:8px 9px; border-radius:10px; text-align:center; background:#FFFBF6; border:1px solid var(--border-default); overflow-wrap:anywhere;"><span style="font-size:12.5px; line-height:1.3; font-weight:600; color:var(--text-body);">${esc(r.n)}</span>${a.length ? `<span style="font-size:11px; line-height:1.3; font-weight:600; color:var(--color-accent);">${esc(a.join(", "))}</span>` : ""}</li>`;
+      }).join("")));
+    const all = [...new Set(list.flatMap((r) => (Array.isArray(r.a) ? r.a : [])))];
+    wrap.appendChild(el("p", { style: "font-size:12px; line-height:1.5; color:var(--text-muted); margin:8px 0 0;" },
+      ok ? "<strong>Allergènes :</strong> " + (all.length ? esc(all.join(", ")) : "aucun déclaré") + "." : "<strong>Allergènes :</strong> renseignez-vous auprès de l'équipe."));
+    return wrap;
+  }
+
   function renderBurgers() {
     const track = document.getElementById("burger-track");
     if (!track) return;
@@ -584,7 +601,9 @@
       photo.appendChild(tags);
       card.appendChild(photo);
       card.appendChild(el("span", { "data-b-name": "", style: "align-self:flex-start; font-family:var(--font-heading); font-weight:700; font-size:17px; line-height:1.2; color:var(--color-secondary); background:linear-gradient(115deg,#2E8F7C 0%,var(--green-700) 40%,var(--color-primary) 100%); box-shadow:inset 0 1px 0 rgba(237,224,211,.28), 0 5px 14px rgba(14,70,61,.2); padding:7px 15px; border-radius:var(--radius-badge);" }, esc(b.name)));
-      card.appendChild(el("p", { "data-b-desc": "", style: "font-size:13.5px; line-height:1.55; color:var(--text-muted); margin:0; flex:1;" }, esc(b.desc)));
+      const cells = ingredientCells(b);
+      card.appendChild(el("p", { "data-b-desc": "", style: "font-size:13.5px; line-height:1.55; color:var(--text-muted); margin:0;" + (cells ? "" : " flex:1;") }, esc(b.desc)));
+      if (cells) { cells.style.flex = "1"; card.appendChild(cells); }
       const actions = el("div", { style: "display:flex; flex-wrap:wrap; gap:9px;" });
       const orderBtn = el("button", { type: "button", "data-shine": "", "data-b-order": "", "data-cart-add": b.name, "data-cart-price": b.emp, style: "font-family:var(--font-heading); font-weight:600; font-size:13px; padding:10px 18px; border:none; cursor:pointer; border-radius:var(--radius-badge); color:var(--color-secondary); background:linear-gradient(115deg,#2E8F7C 0%,var(--green-700) 30%,var(--color-primary) 62%,var(--green-900) 100%); box-shadow:inset 0 1px 0 rgba(237,224,211,.3), 0 6px 16px rgba(18,87,76,.26);" }, "Ajouter au panier");
       const reserveBtn = el("button", { type: "button", "data-b-reserve": "", "data-go": "reservation", style: "font-family:var(--font-heading); font-weight:600; font-size:13px; padding:10px 18px; cursor:pointer; border-radius:var(--radius-badge); color:var(--color-primary); background:transparent; border:1.5px solid rgba(18,87,76,.45);" }, "Réserver");
@@ -1031,6 +1050,8 @@
         if (item.price) line.appendChild(el("span", { style: "font-family:var(--font-heading); font-weight:700; font-size:15px; color:var(--color-accent); background:rgba(181,101,29,.1); padding:5px 13px; border-radius:var(--radius-badge); white-space:nowrap;" }, esc(stripEuro(item.price))));
         row.appendChild(line);
         row.appendChild(el("div", { style: "font-size:14px; line-height:1.55; color:var(--text-muted); margin-top:9px; min-height:22px;" }, esc(item.desc || "")));
+        const cells = ingredientCells(item);
+        if (cells) { cells.style.marginTop = "12px"; row.appendChild(cells); }
         grid.appendChild(row);
       });
       wrap.appendChild(grid);

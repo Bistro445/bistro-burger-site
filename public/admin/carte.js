@@ -511,8 +511,12 @@
     return "carte-item:" + state.mode + ":" + state.catName + ":" + state.groupIndex + ":" + (state.itemIndex === null ? "new" : state.itemIndex);
   }
 
+  let ingredientsBox = null; // bloc « Ingrédients et allergènes » de la fiche ouverte (ingredients-ia.js)
+  const readIngredients = () => (ingredientsBox ? ingredientsBox.read() : {});
+
   function readItemFields() {
     return {
+      ...readIngredients(),
       name: document.getElementById("ci-name").value,
       desc: document.getElementById("ci-desc").value,
       price: document.getElementById("ci-price").value,
@@ -522,6 +526,7 @@
   function scheduleItemDraftSave() {
     if (draftSaveTimer) clearTimeout(draftSaveTimer);
     draftSaveTimer = setTimeout(() => {
+      if (!document.getElementById("ci-name")) return; // formulaire déjà fermé
       window.AdminDrafts.save(itemDraftKey(), readItemFields());
       const statusEl = document.getElementById("ci-draft-status");
       if (statusEl) statusEl.textContent = "Brouillon enregistré automatiquement — à l'instant";
@@ -576,7 +581,7 @@
     if (state.pendingDraft) {
       document.getElementById("ci-draft-restore").addEventListener("click", () => {
         const d = state.pendingDraft.data;
-        state.restoredFields = { name: d.name || "", desc: d.desc || "", price: d.price || "" };
+        state.restoredFields = { name: d.name || "", desc: d.desc || "", price: d.price || "", ingredients: d.ingredients || [], allergOk: d.allergOk === true };
         state.pendingDraft = null;
         render();
       });
@@ -595,6 +600,13 @@
         rubrique: state.catName + ", " + group.title,
       });
     }
+    ingredientsBox = window.attachIngredients({
+      before: container.querySelector('label[for="ci-price"]'),
+      item,
+      descInput: document.getElementById("ci-desc"),
+      getName: () => document.getElementById("ci-name").value,
+      rubrique: state.catName + ", " + group.title,
+    });
 
     stopDraftTicker();
     draftTickTimer = setInterval(() => {
@@ -609,6 +621,7 @@
         name: document.getElementById("ci-name").value.trim(),
         desc: document.getElementById("ci-desc").value.trim(),
         price: document.getElementById("ci-price").value.trim(),
+        ...readIngredients(),
       };
       if (isNew) group.items.push(newItem);
       else group.items[state.itemIndex] = newItem;

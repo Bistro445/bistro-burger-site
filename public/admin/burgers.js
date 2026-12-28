@@ -284,6 +284,12 @@
     return data.publicUrl;
   }
 
+  // Redessine la fiche après un changement d'image sans perdre les textes et ingrédients pas encore enregistrés.
+  function renderKeepingFields() {
+    if (state.screen === "edit" && document.getElementById("b-name")) state.restoredFields = readEditFields();
+    render();
+  }
+
   async function uploadImages(fileList) {
     const files = Array.from(fileList || []);
     if (!files.length) return;
@@ -292,7 +298,7 @@
     if (files.length > room) errors.push("Maximum " + MAX_IMAGES + " images par burger : " + (files.length - room) + " image(s) ignorée(s).");
     state.uploadingImg = true;
     state.uploadError = null;
-    render();
+    renderKeepingFields();
     for (const file of files.slice(0, Math.max(room, 0))) {
       try {
         state.editImgs.push(await uploadOne(file));
@@ -302,7 +308,7 @@
     }
     state.uploadError = errors.length ? errors.join(" ") : null;
     state.uploadingImg = false;
-    render();
+    renderKeepingFields();
     scheduleDraftSave();
   }
 
@@ -310,7 +316,7 @@
     if (to < 0 || to >= state.editImgs.length) return;
     const [moved] = state.editImgs.splice(from, 1);
     state.editImgs.splice(to, 0, moved);
-    render();
+    renderKeepingFields();
     scheduleDraftSave();
   }
 
@@ -331,7 +337,7 @@
       state.editTrash.unshift({ url, at: new Date().toISOString() });
       state.editTrash = state.editTrash.slice(0, MAX_TRASH);
     }
-    render();
+    renderKeepingFields();
     scheduleDraftSave();
   }
 
@@ -339,14 +345,14 @@
     if (state.editImgs.length >= MAX_IMAGES) return;
     const [t] = state.editTrash.splice(index, 1);
     if (t && state.editImgs.indexOf(t.url) === -1) state.editImgs.push(t.url);
-    render();
+    renderKeepingFields();
     scheduleDraftSave();
   }
 
   function forgetImage(index) {
     if (!confirm("Retirer cette image de la corbeille ? Vous ne pourrez plus la restaurer depuis l'admin.")) return;
     state.editTrash.splice(index, 1);
-    render();
+    renderKeepingFields();
     scheduleDraftSave();
   }
 
@@ -359,8 +365,12 @@
     return "burger:" + state.catIndex + ":" + (state.itemIndex === null ? "new" : state.itemIndex);
   }
 
+  let ingredientsBox = null; // bloc « Ingrédients et allergènes » de la fiche ouverte (ingredients-ia.js)
+  const readIngredients = () => (ingredientsBox ? ingredientsBox.read() : {});
+
   function readEditFields() {
     return {
+      ...readIngredients(),
       name: document.getElementById("b-name").value,
       desc: document.getElementById("b-desc").value,
       sur: document.getElementById("b-sur").value,
@@ -488,7 +498,7 @@
         const d = state.pendingDraft.data;
         const draftImgs = Array.isArray(d.imgs) ? d.imgs.filter(Boolean) : d.img ? [d.img] : itemImages(item);
         const draftTrash = Array.isArray(d.imgsTrash) ? itemTrash(d) : itemTrash(item);
-        state.restoredFields = { name: d.name || "", desc: d.desc || "", sur: d.sur || "", emp: d.emp || "", imgs: draftImgs, imgsTrash: draftTrash };
+        state.restoredFields = { name: d.name || "", desc: d.desc || "", sur: d.sur || "", emp: d.emp || "", imgs: draftImgs, imgsTrash: draftTrash, ingredients: d.ingredients || [], allergOk: d.allergOk === true };
         state.editImgs = draftImgs.slice();
         state.editTrash = draftTrash.slice();
         state.pendingDraft = null;
@@ -509,6 +519,13 @@
         rubrique: "Burgers, " + cat.title,
       });
     }
+    ingredientsBox = window.attachIngredients({
+      before: container.querySelector("#b-item-form hr.divider"),
+      item,
+      descInput: document.getElementById("b-desc"),
+      getName: () => document.getElementById("b-name").value,
+      rubrique: "Burgers, " + cat.title,
+    });
 
     stopDraftTicker();
     draftTickTimer = setInterval(() => {
@@ -534,6 +551,7 @@
         desc: document.getElementById("b-desc").value.trim(),
         sur: document.getElementById("b-sur").value.trim(),
         emp: document.getElementById("b-emp").value.trim(),
+        ...readIngredients(),
       };
       if (state.editImgs.length) {
         newItem.img = state.editImgs[0];

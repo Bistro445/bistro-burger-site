@@ -230,6 +230,11 @@ fichier public `data.generated.js`. Mise en service : exécuter **une seule fois
   automatique sur les modèles gratuits, l'admin affiche lequel a servi. Seules sources : la fiche + le champ « Précisions » (pas de
   recherche web). Mots et chiffres absents de la fiche refusés ; ingrédient oublié signalé. Rien n'est publié avant « Enregistrer ».
 
+- **Ingrédients et allergènes (28/12/2026)** : bloc « Ingrédients et allergènes » dans chaque fiche burger / plat (public/admin/ingredients-ia.js ;
+  serveur : fiche-ia.js, `mode: "ingredients"`, complété par le filet api/_lib/allergenes.js). Champs de la fiche : `ingredients` = [{ n, a, v }]
+  (nom, allergènes présents, à vérifier) et `allergOk`. **Le site n'affiche les allergènes que si `allergOk` est vrai** (case cochée par le
+  restaurant, décochée à chaque modification de la liste) ; sinon « renseignez-vous auprès de l'équipe ». Ne jamais contourner cette case.
+  Affichage en cellules : `ingredientCells` dans script.js (burgers + carte), et texte pour Google dans lib/aiSeo.js.
 - **Clé payante** : variable Hostinger `GEMINI_API_KEY_PAYANTE`, prioritaire sur `GEMINI_API_KEY` (gratuite) partout, via `geminiKey()` de lib/geminiModels.js.
 - **Premium partout (28/12/2026)** : `lib/geminiModels.js` donne l'ordre des modèles (premium, puis standards) à fiche-ia, descriptions
   (plat du jour, suggestions) et seoArticles ; `GEMINI_PREMIUM_MODEL=off` dans Hostinger = retour aux modèles standards. Le test de visibilité
