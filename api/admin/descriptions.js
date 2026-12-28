@@ -16,7 +16,7 @@
 // en 4 lignes au plus sur la story (≈ 180 caractères ; MAX_CHARS).
 const { createClient } = require("@supabase/supabase-js");
 
-const { MODELS: GEMINI_MODELS, STANDARD_MODEL: GEMINI_MODEL, isPremium } = require("../../lib/geminiModels");
+const { MODELS: GEMINI_MODELS, STANDARD_MODEL: GEMINI_MODEL, isPremium, geminiKey, geminiKeyName } = require("../../lib/geminiModels");
 const OPENAI_MODEL = (process.env.OPENAI_MODEL || "gpt-5.4-mini").trim();
 const MISTRAL_MODEL = (process.env.MISTRAL_MODEL || "mistral-small-latest").trim();
 
@@ -230,7 +230,7 @@ async function askGemini(key, userMsg, meta) {
   if (!r.ok) {
     const e = (data && data.error) || {};
     console.error("[descriptions] Gemini a répondu " + r.status + " : " + JSON.stringify({ status: e.status, message: e.message }));
-    if (/api key not valid|API_KEY_INVALID/i.test(e.message || "") || r.status === 401) throw new Fail("La clé Gemini n'est pas valable (refusée par Google). Remplacez-la dans Hostinger : variable GEMINI_API_KEY.", "bad_key");
+    if (/api key not valid|API_KEY_INVALID/i.test(e.message || "") || r.status === 401) throw new Fail("La clé Gemini n'est pas valable (refusée par Google). Remplacez-la dans Hostinger : variable " + geminiKeyName() + ".", "bad_key");
     if (r.status === 402) throw new Fail("Le crédit Gemini est épuisé : rechargez-le sur aistudio.google.com.", "quota");
     if (r.status === 403) throw new Fail("La clé Gemini n'a pas le droit d'utiliser ce service. Vérifiez-la sur aistudio.google.com.", "bad_key");
     if (r.status === 429) throw new Fail("La limite d'utilisation de Gemini est atteinte pour le moment. Réessayez dans une minute (ou demain si c'est le quota du jour).", "quota");
@@ -343,7 +343,7 @@ module.exports = async (req, res) => {
     return;
   }
   const providers = [
-    ["gemini", (process.env.GEMINI_API_KEY || "").trim(), askGemini, GEMINI_MODEL],
+    ["gemini", geminiKey(), askGemini, GEMINI_MODEL],
     ["mistral", (process.env.MISTRAL_API_KEY || "").trim(), askMistral, MISTRAL_MODEL],
     ["openai", (process.env.OPENAI_API_KEY || "").trim(), askOpenAI, OPENAI_MODEL],
   ].filter((p) => p[1]);

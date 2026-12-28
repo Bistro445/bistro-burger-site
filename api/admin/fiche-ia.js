@@ -4,7 +4,7 @@
 // épuisé, panne), repli sur les modèles gratuits. Les seules sources sont ce que le restaurant a écrit dans la fiche.
 const { createClient } = require("@supabase/supabase-js");
 
-const { MODELS, isPremium } = require("../../lib/geminiModels");
+const { MODELS, isPremium, geminiKey, geminiKeyName } = require("../../lib/geminiModels");
 const MAX_CHARS = 240;
 
 async function requireUser(req) {
@@ -106,7 +106,7 @@ async function askGemini(key, model, userMsg) {
 // Google nomme la limite atteinte (« …FreeTier ») : on sait alors que la clé appartient à un projet sans facturation.
 const FREE_KEY = "Google répond que cette clé est en formule gratuite : elle n'appartient pas au projet payé, ou le paiement n'est pas encore actif.";
 const REASONS = {
-  401: "La clé Gemini n'est pas valable : remplacez-la dans Hostinger (GEMINI_API_KEY).",
+  401: "La clé Gemini n'est pas valable : remplacez-la dans Hostinger.",
   402: "Le crédit Gemini est épuisé : rechargez-le sur aistudio.google.com.",
   403: "La clé Gemini n'a pas accès à ce modèle.",
   429: "La limite d'utilisation de Gemini est atteinte pour le moment.",
@@ -126,7 +126,7 @@ module.exports = async (req, res) => {
     res.status(400).json({ error: "Indiquez d'abord les ingrédients (dans « Description » ou « Précisions ») : l'IA n'invente rien." });
     return;
   }
-  const key = (process.env.GEMINI_API_KEY || "").trim();
+  const key = geminiKey();
   if (!key) { res.status(503).json({ error: "Aucune clé Gemini n'est installée sur le serveur (GEMINI_API_KEY dans Hostinger)." }); return; }
   if (tooMany(user.id)) { res.status(429).json({ error: "Beaucoup de demandes cette heure-ci. Réessayez un peu plus tard." }); return; }
 
@@ -158,5 +158,5 @@ module.exports = async (req, res) => {
     if (out.status === 401) break;
   }
   // Les 4 derniers caractères suffisent à reconnaître la clé dans AI Studio, sans la révéler (réservé aux admins connectés).
-  res.status(503).json({ error: reason + " Clé utilisée par le site : se termine par « " + key.slice(-4) + " ». Détail : " + tried.join(" ; ") + "." });
+  res.status(503).json({ error: reason + " Clé utilisée par le site : " + geminiKeyName() + ", se termine par « " + key.slice(-4) + " ». Détail : " + tried.join(" ; ") + "." });
 };

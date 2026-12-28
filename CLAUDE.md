@@ -230,6 +230,7 @@ fichier public `data.generated.js`. Mise en service : exécuter **une seule fois
   automatique sur les modèles gratuits, l'admin affiche lequel a servi. Seules sources : la fiche + le champ « Précisions » (pas de
   recherche web). Mots et chiffres absents de la fiche refusés ; ingrédient oublié signalé. Rien n'est publié avant « Enregistrer ».
 
+- **Clé payante** : variable Hostinger `GEMINI_API_KEY_PAYANTE`, prioritaire sur `GEMINI_API_KEY` (gratuite) partout, via `geminiKey()` de lib/geminiModels.js.
 - **Premium partout (28/12/2026)** : `lib/geminiModels.js` donne l'ordre des modèles (premium, puis standards) à fiche-ia, descriptions
   (plat du jour, suggestions) et seoArticles ; `GEMINI_PREMIUM_MODEL=off` dans Hostinger = retour aux modèles standards. Le test de visibilité
   IA garde le modèle standard. Bouton IA aussi dans Offres, Burger du moment et l'ancien écran « Plat du jour ».
