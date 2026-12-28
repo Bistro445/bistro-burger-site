@@ -79,7 +79,7 @@
         ALLERGENES.filter((a) => r.a.includes(a) || r.v.includes(a)).forEach((a) => {
           const on = r.a.includes(a);
           const t = el("button");
-          t.innerHTML = (window.allergenIcon ? window.allergenIcon(a, 18, true) : "") + " " + a + (on ? " ✕" : " ?");
+          t.innerHTML = (window.allergenIcon ? window.allergenIcon(a, 22, true) : "") + " " + a + (on ? " ✕" : " ?");
           t.title = on ? "Retirer cet allergène" : "Possible : touchez pour confirmer qu'il est présent";
           t.type = "button";
           t.dataset.allergen = a;

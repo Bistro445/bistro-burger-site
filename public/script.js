@@ -524,14 +524,14 @@
     const of = (r) => (ok && Array.isArray(r.a) ? r.a : []);
     const all = [...new Set(list.flatMap(of))];
     const wrap = el("div", { "data-ingredients": "" });
-    wrap.appendChild(el("p", { style: "font-size:13px; line-height:1.75; color:var(--text-body); margin:0;" },
+    wrap.appendChild(el("p", { style: "font-size:13px; line-height:2.05; color:var(--text-body); margin:0;" },
       "<strong>Ingrédients :</strong> " + list.map((r, i) => {
-        const pics = of(r).map((a) => icon(a, 18) || "(" + esc(a) + ")").join("&nbsp;");
+        const pics = of(r).map((a) => icon(a, 24) || "(" + esc(a) + ")").join("&nbsp;");
         return esc(r.n) + `<span style="white-space:nowrap;">${pics ? "&nbsp;" + pics : ""}${i < list.length - 1 ? "&nbsp;;" : ""}</span>`;
       }).join(" ")));
-    wrap.appendChild(el("p", { style: "display:flex; flex-wrap:wrap; align-items:center; gap:2px 10px; font-size:11.5px; line-height:1.6; color:var(--text-muted); margin:6px 0 0;" },
+    wrap.appendChild(el("p", { style: "display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px; font-size:11.5px; line-height:1.6; color:var(--text-muted); margin:6px 0 0;" },
       "<span>Allergènes :" + (ok ? (all.length ? "" : " aucun déclaré") : " renseignez-vous auprès de l'équipe") + "</span>" +
-      all.map((a) => `<span style="display:inline-flex; align-items:center; gap:4px; white-space:nowrap;">${icon(a, 14, true)}${esc(a)}</span>`).join("")));
+      all.map((a) => `<span style="display:inline-flex; align-items:center; gap:4px; white-space:nowrap;">${icon(a, 20, true)}${esc(a)}</span>`).join("")));
     return wrap;
   }
 
