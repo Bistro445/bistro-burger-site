@@ -514,20 +514,24 @@
   /* ---------------------------------------------------------------- */
   /* Burgers carousel                                                   */
   /* ---------------------------------------------------------------- */
-  // Ingrédients en cellules sous la description (admin, 28/12/2026). Les allergènes ne sortent que vérifiés par le restaurant (allergOk).
-  function ingredientCells(item) {
+  // Ingrédients à la suite sous la description, séparés par des points-virgules, avec un pictogramme par allergène (allergenes.js).
+  // Les allergènes ne sortent que vérifiés par le restaurant (allergOk).
+  function ingredientLine(item) {
     const list = (Array.isArray(item.ingredients) ? item.ingredients : []).filter((r) => r && r.n);
     if (!list.length) return null;
     const ok = item.allergOk === true;
-    const wrap = el("div", { "data-ingredients": "", style: "margin-top:2px;" });
-    wrap.appendChild(el("ul", { "aria-label": "Ingrédients", style: "list-style:none; margin:0; padding:0; display:flex; flex-wrap:wrap; gap:6px;" },
-      list.map((r) => {
-        const a = ok && Array.isArray(r.a) ? r.a : [];
-        return `<li style="flex:1 1 104px; display:flex; flex-direction:column; justify-content:center; gap:3px; min-width:0; padding:8px 9px; border-radius:10px; text-align:center; background:#FFFBF6; border:1px solid var(--border-default); overflow-wrap:anywhere;"><span style="font-size:12.5px; line-height:1.3; font-weight:600; color:var(--text-body);">${esc(r.n)}</span>${a.length ? `<span style="font-size:11px; line-height:1.3; font-weight:600; color:var(--color-accent);">${esc(a.join(", "))}</span>` : ""}</li>`;
-      }).join("")));
-    const all = [...new Set(list.flatMap((r) => (Array.isArray(r.a) ? r.a : [])))];
-    wrap.appendChild(el("p", { style: "font-size:12px; line-height:1.5; color:var(--text-muted); margin:8px 0 0;" },
-      ok ? "<strong>Allergènes :</strong> " + (all.length ? esc(all.join(", ")) : "aucun déclaré") + "." : "<strong>Allergènes :</strong> renseignez-vous auprès de l'équipe."));
+    const icon = (a, size, deco) => (window.allergenIcon ? window.allergenIcon(a, size, deco) : "");
+    const of = (r) => (ok && Array.isArray(r.a) ? r.a : []);
+    const all = [...new Set(list.flatMap(of))];
+    const wrap = el("div", { "data-ingredients": "" });
+    wrap.appendChild(el("p", { style: "font-size:13px; line-height:1.75; color:var(--text-body); margin:0;" },
+      "<strong>Ingrédients :</strong> " + list.map((r, i) => {
+        const pics = of(r).map((a) => icon(a, 18) || "(" + esc(a) + ")").join("&nbsp;");
+        return esc(r.n) + `<span style="white-space:nowrap;">${pics ? "&nbsp;" + pics : ""}${i < list.length - 1 ? "&nbsp;;" : ""}</span>`;
+      }).join(" ")));
+    wrap.appendChild(el("p", { style: "display:flex; flex-wrap:wrap; align-items:center; gap:2px 10px; font-size:11.5px; line-height:1.6; color:var(--text-muted); margin:6px 0 0;" },
+      "<span>Allergènes :" + (ok ? (all.length ? "" : " aucun déclaré") : " renseignez-vous auprès de l'équipe") + "</span>" +
+      all.map((a) => `<span style="display:inline-flex; align-items:center; gap:4px; white-space:nowrap;">${icon(a, 14, true)}${esc(a)}</span>`).join("")));
     return wrap;
   }
 
@@ -601,7 +605,7 @@
       photo.appendChild(tags);
       card.appendChild(photo);
       card.appendChild(el("span", { "data-b-name": "", style: "align-self:flex-start; font-family:var(--font-heading); font-weight:700; font-size:17px; line-height:1.2; color:var(--color-secondary); background:linear-gradient(115deg,#2E8F7C 0%,var(--green-700) 40%,var(--color-primary) 100%); box-shadow:inset 0 1px 0 rgba(237,224,211,.28), 0 5px 14px rgba(14,70,61,.2); padding:7px 15px; border-radius:var(--radius-badge);" }, esc(b.name)));
-      const cells = ingredientCells(b);
+      const cells = ingredientLine(b);
       card.appendChild(el("p", { "data-b-desc": "", style: "font-size:13.5px; line-height:1.55; color:var(--text-muted); margin:0;" + (cells ? "" : " flex:1;") }, esc(b.desc)));
       if (cells) { cells.style.flex = "1"; card.appendChild(cells); }
       const actions = el("div", { style: "display:flex; flex-wrap:wrap; gap:9px;" });
@@ -1050,7 +1054,7 @@
         if (item.price) line.appendChild(el("span", { style: "font-family:var(--font-heading); font-weight:700; font-size:15px; color:var(--color-accent); background:rgba(181,101,29,.1); padding:5px 13px; border-radius:var(--radius-badge); white-space:nowrap;" }, esc(stripEuro(item.price))));
         row.appendChild(line);
         row.appendChild(el("div", { style: "font-size:14px; line-height:1.55; color:var(--text-muted); margin-top:9px; min-height:22px;" }, esc(item.desc || "")));
-        const cells = ingredientCells(item);
+        const cells = ingredientLine(item);
         if (cells) { cells.style.marginTop = "12px"; row.appendChild(cells); }
         grid.appendChild(row);
       });

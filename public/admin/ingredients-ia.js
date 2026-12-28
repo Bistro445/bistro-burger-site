@@ -23,7 +23,7 @@
     const btn = el("button", "btn-secondary", "✨ Proposer les ingrédients et allergènes");
     btn.type = "button";
     btn.style.marginTop = "10px";
-    const status = el("p", "dashboard-note", "L'IA part de votre description. Sur le site, la liste s'affiche en cellules sous la description.");
+    const status = el("p", "dashboard-note", "L'IA part de votre description. Sur le site, la liste s'affiche sous la description, avec un pictogramme par allergène.");
     status.setAttribute("role", "status");
     const list = el("div");
     const add = el("button", "btn-secondary", "+ Ajouter un ingrédient");
@@ -74,14 +74,18 @@
         top.append(name, del);
         const tags = el("div");
         tags.style.cssText = "display:flex; flex-wrap:wrap; gap:6px; margin-top:8px;";
-        ALLERGENES.forEach((a) => {
-          const on = r.a.includes(a), maybe = !on && r.v.includes(a);
-          const t = el("button", "", (on ? "✓ " : maybe ? "? " : "") + a);
+        tags.style.alignItems = "center";
+        // Seuls les allergènes présents ou possibles sont affichés ; les autres s'ajoutent par la liste déroulante.
+        ALLERGENES.filter((a) => r.a.includes(a) || r.v.includes(a)).forEach((a) => {
+          const on = r.a.includes(a);
+          const t = el("button");
+          t.innerHTML = (window.allergenIcon ? window.allergenIcon(a, 18, true) : "") + " " + a + (on ? " ✕" : " ?");
+          t.title = on ? "Retirer cet allergène" : "Possible : touchez pour confirmer qu'il est présent";
           t.type = "button";
           t.dataset.allergen = a;
           t.setAttribute("aria-pressed", String(on));
           t.style.cssText = "font:inherit; font-size:13px; padding:5px 10px; border-radius:999px; cursor:pointer; " +
-            (on ? "background:#1B6D5F; color:#fff; border:1px solid #1B6D5F;" : maybe ? "background:#FFF3DC; color:#7A4A00; border:1px dashed #C98A1B;" : "background:#fff; color:#555; border:1px solid rgba(0,0,0,.15);");
+            (on ? "background:#1B6D5F; color:#fff; border:1px solid #1B6D5F;" : "background:#FFF3DC; color:#7A4A00; border:1px dashed #C98A1B;");
           t.addEventListener("click", () => {
             r.a = on ? r.a.filter((x) => x !== a) : only(r.a.concat(a));
             r.v = r.v.filter((x) => x !== a);
@@ -90,6 +94,17 @@
           });
           tags.append(t);
         });
+        const more = el("select");
+        more.setAttribute("aria-label", "Ajouter un allergène à " + (r.n || "cet ingrédient"));
+        more.style.cssText = "font:inherit; font-size:13px; padding:5px 8px; border-radius:999px; border:1px solid rgba(0,0,0,.2); background:#fff; color:#555;";
+        more.append(new Option("+ Allergène", ""), ...ALLERGENES.filter((a) => !r.a.includes(a) && !r.v.includes(a)).map((a) => new Option(a, a)));
+        more.addEventListener("change", () => {
+          if (!more.value) return;
+          r.a = only(r.a.concat(more.value));
+          draw();
+          changed();
+        });
+        tags.append(more);
         row.append(top, tags);
         return row;
       }));
@@ -122,7 +137,7 @@
         draw();
         changed();
         status.textContent = (json.premium ? "Proposé avec le modèle premium. " : "Proposé avec le modèle standard. ") +
-          "En vert : allergène présent. Avec « ? » : possible, à vérifier sur l'étiquette ou la recette. Touchez un allergène pour l'ajouter ou l'enlever." +
+          "En vert : allergène présent. Avec « ? » : possible, à vérifier sur l'étiquette ou la recette. Touchez un « ? » pour confirmer l'allergène, un vert pour l'enlever." +
           (json.manque.length ? " Semble oublié : " + json.manque.join(", ") + "." : "");
       } catch (err) {
         status.textContent = err.message;
