@@ -224,6 +224,12 @@ fichier public `data.generated.js`. Mise en service : exécuter **une seule fois
 - `/admin/#express` ouvre la rubrique ; `/admin/#express=<base64url de {plats, date, questions}>` l'ouvre préremplie (page
   Claude privée qui rédige le texte). Un lien ne publie jamais : il faut être connecté et cliquer sur « Publier ».
 
+## Descriptions des burgers et de la carte par IA (ajouté le 28/12/2026, demande du restaurant : « version premium »)
+- Bouton « Améliorer avec l'IA » dans chaque fiche burger / plat (public/admin/fiche-ia.js → api/admin/fiche-ia.js). Modèle premium
+  `gemini-4-carbon` (payant : demande une clé `GEMINI_API_KEY` avec facturation activée ; `GEMINI_PREMIUM_MODEL` pour en changer), repli
+  automatique sur les modèles gratuits, l'admin affiche lequel a servi. Seules sources : la fiche + le champ « Précisions » (pas de
+  recherche web). Mots et chiffres absents de la fiche refusés ; ingrédient oublié signalé. Rien n'est publié avant « Enregistrer ».
+
 ## SEO automatique (ajouté le 21/12/2026, demande du restaurant : « un véritable système H24 »)
 Décisions du 21/12/2026 : **brouillons à valider** (rien n'est publié ni modifié sans clic de l'admin), priorités = articles de blog,
 santé technique, visibilité IA, position Google ; **gratuit uniquement** (Serper, Gemini 20 demandes/jour, Search Console, PageSpeed).

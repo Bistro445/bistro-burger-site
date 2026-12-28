@@ -1,0 +1,157 @@
+// Descriptions des burgers et des plats de la carte par IA (ajouté le 28/12/2026, demande du restaurant : « version premium »).
+// Appelé par public/admin/fiche-ia.js (rubriques « Les burgers » et « La carte »). Rien n'est enregistré ici.
+// Modèle premium de Google d'abord (clé GEMINI_API_KEY avec facturation activée) ; s'il est refusé (clé gratuite, crédit
+// épuisé, panne), repli sur les modèles gratuits. Les seules sources sont ce que le restaurant a écrit dans la fiche.
+const { createClient } = require("@supabase/supabase-js");
+
+const PREMIUM_MODEL = (process.env.GEMINI_PREMIUM_MODEL || "gemini-4-carbon").trim();
+const FREE_MODELS = ["gemini-helium", "gemini-4-hydrogen"];
+const MAX_CHARS = 240;
+
+async function requireUser(req) {
+  const auth = req.headers.authorization || "";
+  const token = auth.startsWith("Bearer ") ? auth.slice(7) : null;
+  if (!token) return null;
+  const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } });
+  const { data, error } = await supabase.auth.getUser(token);
+  if (error || !data.user) return null;
+  return data.user;
+}
+
+// Garde-fou de dépense : 60 demandes par compte et par heure.
+const calls = new Map();
+function tooMany(id) {
+  const now = Date.now();
+  const list = (calls.get(id) || []).filter((t) => now - t < 3600e3);
+  list.push(now);
+  calls.set(id, list);
+  return list.length > 60;
+}
+
+const SYSTEM = [
+  "Tu rédiges les descriptions de la carte de Bistro Burger, un restaurant de Gardanne.",
+  "Le client doit comprendre exactement ce qu'il va manger. Le texte est lu sur la carte du site et par Google.",
+  "",
+  "Seules sources autorisées : la fiche fournie (nom, rubrique, description actuelle, précisions du restaurant).",
+  "- Cite TOUS les ingrédients de la fiche, sans en oublier, en ajouter ni en remplacer : des clients s'y fient pour leurs allergies.",
+  "- N'invente rien : ni ingrédient, ni cuisson, ni origine, ni label, ni allergène, ni quantité. Si la fiche est courte, le texte est court.",
+  "- « maison », « artisanal », « frais », « local », « bio » ou une origine : seulement si la fiche le dit, et seulement pour l'élément concerné.",
+  "- Pas de formule de vente (généreux, savoureux, gourmand, délicieux, incontournable, laissez-vous tenter…), pas de « nous » ni « vous »,",
+  "  pas de question, de point d'exclamation, d'emoji ni de prix. Ne recommence pas par le nom du plat.",
+  "- Organise l'information : l'élément principal d'abord, puis la garniture, puis la sauce ou l'accompagnement.",
+  "Français correct, phrases naturelles et précises.",
+  "",
+  "Trois propositions : « courte » (100 caractères au plus si la liste d'ingrédients le permet), « moyenne » (170 au plus), « complete » (" + (MAX_CHARS - 20) + " au plus).",
+  'Réponds uniquement avec un objet JSON : {"courte": "…", "moyenne": "…", "complete": "…"}.',
+].join("\n");
+const KEYS = ["courte", "moyenne", "complete"];
+
+// Mots refusés, sauf s'ils figurent dans la fiche écrite par le restaurant.
+const BANNED = /maison|artisana|\bfra[iî]ch?e?s?\b|\bloca(?:l|le|les|ux)\b|\bbio\b|de saison|allerg|g[ée]n[ée]reu|savoureu|gourmand|d[ée]licieu|succulent|raffin|r[ée]gal|incontournable|laissez-vous|proven[cç]al|fran[cç]ais|\bAOP\b|\bIGP\b|halal|sans gluten|\bvous\b|\bnous\b|!|\?|€|\d+/gi;
+
+const flat = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/œ/g, "oe").replace(/[’']/g, " ");
+const LIGHT = new Set(["maison", "avec", "sans", "sous", "dans", "pour", "servi", "servie", "notre", "votre", "double", "moment"]);
+// Ingrédients de la liste d'origine (séparés par des virgules) absents de la proposition.
+function missingIngredients(desc, text) {
+  if (!desc.includes(",") || /[.;]\s+\S/.test(desc)) return [];
+  const t = flat(text);
+  return desc.split(",").map((s) => s.trim()).filter(Boolean).filter((ing) => {
+    const words = flat(ing).split(/[^a-z]+/).filter((w) => w.length > 2 && !LIGHT.has(w) && !["des", "les", "aux", "une"].includes(w));
+    return words.some((w) => !t.includes(w.slice(0, Math.max(3, Math.min(5, w.length - 1)))));
+  });
+}
+
+function toList(text, fiche) {
+  const raw = String(text || "");
+  const a = raw.indexOf("{"), b = raw.lastIndexOf("}");
+  let out;
+  try { out = JSON.parse(raw.slice(a, b + 1)); } catch { return []; }
+  const source = flat([fiche.nom, fiche.rubrique, fiche.desc, fiche.precisions].join(" "));
+  const seen = new Set();
+  return KEYS.map((k) => String((out && out[k]) || "").replace(/^["«\s]+|["»\s]+$/g, "").replace(/\s+/g, " ").trim())
+    .filter((t) => {
+      if (t.length < 10 || t.length > MAX_CHARS + 40 || seen.has(t)) return false;
+      seen.add(t);
+      return !(t.match(BANNED) || []).some((w) => !source.includes(flat(w)));
+    })
+    .map((t) => ({ text: t, manque: missingIngredients(fiche.desc, t) }));
+}
+
+async function askGemini(key, model, userMsg) {
+  const url = "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent";
+  const send = async (think) => {
+    const r = await fetch(url, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-goog-api-key": key },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: SYSTEM }] },
+        contents: [{ role: "user", parts: [{ text: userMsg }] }],
+        generationConfig: Object.assign({ responseMimeType: "application/json", maxOutputTokens: 4096 }, think ? { thinkingConfig: { thinkingLevel: "low" } } : {}),
+      }),
+      signal: AbortSignal.timeout(25000),
+    });
+    return { r, data: await r.json().catch(() => null) };
+  };
+  let { r, data } = await send(true);
+  if (r.status === 400) ({ r, data } = await send(false)); // modèle sans ce réglage de réflexion
+  if (!r.ok) {
+    const e = (data && data.error) || {};
+    console.error("[fiche-ia] " + model + " a répondu " + r.status + " : " + JSON.stringify({ status: e.status, message: e.message }).slice(0, 400));
+    return { status: /api key not valid|API_KEY_INVALID/i.test(e.message || "") ? 401 : r.status };
+  }
+  const cand = data && data.candidates && data.candidates[0];
+  return { status: 200, text: ((cand && cand.content && cand.content.parts) || []).filter((p) => !p.thought).map((p) => p.text || "").join("") };
+}
+
+const REASONS = {
+  401: "La clé Gemini n'est pas valable : remplacez-la dans Hostinger (GEMINI_API_KEY).",
+  402: "Le crédit Gemini est épuisé : rechargez-le sur aistudio.google.com.",
+  403: "La clé Gemini n'a pas accès à ce modèle.",
+  429: "La limite d'utilisation de Gemini est atteinte pour le moment.",
+};
+
+module.exports = async (req, res) => {
+  if (req.method !== "POST") { res.status(405).json({ error: "Méthode non autorisée." }); return; }
+  if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) { res.status(500).json({ error: "Configuration serveur manquante." }); return; }
+  const user = await requireUser(req);
+  if (!user) { res.status(401).json({ error: "Votre session a expiré. Reconnectez-vous." }); return; }
+
+  const body = typeof req.body === "string" ? (() => { try { return JSON.parse(req.body); } catch { return {}; } })() : req.body || {};
+  const read = (v, n) => String(v || "").replace(/\s+/g, " ").trim().slice(0, n);
+  const fiche = { nom: read(body.nom, 120), rubrique: read(body.rubrique, 120), desc: read(body.desc, 500), precisions: read(body.precisions, 600) };
+  if (fiche.nom.length < 2) { res.status(400).json({ error: "Écrivez d'abord le nom du plat." }); return; }
+  if ((fiche.desc + fiche.precisions).length < 5) {
+    res.status(400).json({ error: "Indiquez d'abord les ingrédients (dans « Description » ou « Précisions ») : l'IA n'invente rien." });
+    return;
+  }
+  const key = (process.env.GEMINI_API_KEY || "").trim();
+  if (!key) { res.status(503).json({ error: "Aucune clé Gemini n'est installée sur le serveur (GEMINI_API_KEY dans Hostinger)." }); return; }
+  if (tooMany(user.id)) { res.status(429).json({ error: "Beaucoup de demandes cette heure-ci. Réessayez un peu plus tard." }); return; }
+
+  const avoid = (Array.isArray(body.avoid) ? body.avoid : []).map((s) => read(s, 300)).filter(Boolean).slice(0, 6);
+  const userMsg = [
+    "Nom : " + fiche.nom,
+    "Rubrique : " + (fiche.rubrique || "non précisée"),
+    "Description actuelle : " + (fiche.desc || "aucune"),
+    "Précisions du restaurant : " + (fiche.precisions || "aucune"),
+  ].join("\n") + (avoid.length ? "\n\nPropose d'autres tournures que celles-ci :\n- " + avoid.join("\n- ") : "");
+
+  let reason = ""; // raison du refus du modèle premium
+  for (const model of [...new Set([PREMIUM_MODEL, ...FREE_MODELS])]) {
+    let out;
+    try { out = await askGemini(key, model, userMsg); } catch (e) {
+      console.error("[fiche-ia] " + model + " injoignable : " + e.message);
+      out = { status: 0 };
+    }
+    if (out.status === 200) {
+      const list = toList(out.text, fiche);
+      if (list.length) {
+        res.status(200).json({ list, premium: model === PREMIUM_MODEL, model, reason });
+        return;
+      }
+      if (!reason) reason = "Les propositions de l'IA ne respectaient pas la fiche.";
+    } else if (!reason) reason = REASONS[out.status] || "Gemini est momentanément indisponible.";
+    if (out.status === 401) break;
+  }
+  res.status(503).json({ error: reason + " Réessayez dans une minute." });
+};

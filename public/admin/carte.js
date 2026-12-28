@@ -588,6 +588,13 @@
     }
 
     document.getElementById("ci-form").addEventListener("input", scheduleItemDraftSave);
+    if (window.attachFicheIA) {
+      window.attachFicheIA({
+        input: document.getElementById("ci-desc"),
+        getName: () => document.getElementById("ci-name").value,
+        rubrique: state.catName + ", " + group.title,
+      });
+    }
 
     stopDraftTicker();
     draftTickTimer = setInterval(() => {

@@ -502,6 +502,13 @@
     }
 
     document.getElementById("b-item-form").addEventListener("input", scheduleDraftSave);
+    if (window.attachFicheIA) {
+      window.attachFicheIA({
+        input: document.getElementById("b-desc"),
+        getName: () => document.getElementById("b-name").value,
+        rubrique: "Burgers, " + cat.title,
+      });
+    }
 
     stopDraftTicker();
     draftTickTimer = setInterval(() => {
