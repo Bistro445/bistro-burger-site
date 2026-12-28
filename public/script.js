@@ -1701,7 +1701,14 @@
   /* Promo popup                                                        */
   /* ---------------------------------------------------------------- */
   const promoBackdrop = document.getElementById("promo-backdrop");
-  if (promoBackdrop && OFFRES.length) {
+  // Pop-up saisi dans l'admin (rubrique « Pop-up promo », clé promo_popup) : une fois par visite, en plus des offres.
+  const PROMO_CUSTOM = (() => {
+    const p = SITE_DATA.promo_popup;
+    if (!p || p.active !== true || !p.title) return null;
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
+    return p.until && today > p.until ? null : p;
+  })();
+  if (promoBackdrop && (OFFRES.length || PROMO_CUSTOM)) {
     const PROMO_INDEX_KEY = "bb-promo-offer-index";
     const PROMO_FIRST_DELAY_MS = 110000;
     const PROMO_REPEAT_MS = 110000;
@@ -1724,7 +1731,11 @@
     }
 
     let currentPromoGo = "reservation";
+    let currentPromoLink = "";
+    let customOpen = false;
     function renderPromoOffer(offer) {
+      currentPromoLink = "";
+      if (promoReserveEl) promoReserveEl.style.display = "";
       if (promoImgEl && offer.img) {
         promoImgEl.src = offer.img;
         promoImgEl.alt = offer.title || offer.tag || "";
@@ -1767,7 +1778,35 @@
       promoBackdrop.hidden = false;
       document.getElementById("promo-box").style.animation = "bbPromoIn .55s cubic-bezier(.22,.9,.3,1) both";
     }
-    function closePromo() { promoBackdrop.hidden = true; }
+    function closePromo() { promoBackdrop.hidden = true; customOpen = false; }
+
+    // Seuls une page du site (« /… ») ou une adresse http(s) sont acceptées.
+    function safePromoLink(link) {
+      const s = String(link || "").trim();
+      return /^\/(?![\/\\])/.test(s) || /^https?:\/\//i.test(s) ? s : "";
+    }
+    function followPromoLink(link) {
+      const hash = /^\/#([\w-]+)$/.exec(link);
+      if (hash && document.getElementById(hash[1])) { jump(hash[1]); return; }
+      let external = false;
+      try { external = new URL(link, location.href).hostname !== location.hostname; } catch { return; }
+      if (external) window.open(link, "_blank", "noopener");
+      else location.href = link;
+    }
+    function openCustomPromo() {
+      if (!promoBackdrop.hidden || reservationInView() || otherModalOpen()) { setTimeout(openCustomPromo, 2000); return; }
+      renderPromoOffer({ tag: PROMO_CUSTOM.badge, title: PROMO_CUSTOM.title, description: PROMO_CUSTOM.description });
+      currentPromoLink = safePromoLink(PROMO_CUSTOM.link);
+      if (promoReserveEl) {
+        promoReserveEl.textContent = PROMO_CUSTOM.button_label || "En savoir plus";
+        promoReserveEl.style.display = currentPromoLink ? "" : "none";
+      }
+      customOpen = true;
+      promoBackdrop.hidden = false;
+      document.getElementById("promo-box").style.animation = "bbPromoIn .55s cubic-bezier(.22,.9,.3,1) both";
+      try { sessionStorage.setItem(PROMO_CUSTOM_KEY, PROMO_CUSTOM.title); } catch {}
+    }
+    const PROMO_CUSTOM_KEY = "bb-promo-popup-vu";
     function reservationInView() {
       const form = document.getElementById("reservation-form");
       if (!form) return false;
@@ -1781,6 +1820,7 @@
       });
     }
     function tryOpenPromo() {
+      if (customOpen) return;
       if (reservationInView() || otherModalOpen()) { setTimeout(tryOpenPromo, 2000); return; }
       openPromo();
     }
@@ -1793,7 +1833,12 @@
       setInterval(tryOpenPromo, PROMO_REPEAT_MS);
     }
 
-    setTimeout(startPromoCycle, PROMO_FIRST_DELAY_MS);
+    if (PROMO_CUSTOM) {
+      let seen = null;
+      try { seen = sessionStorage.getItem(PROMO_CUSTOM_KEY); } catch {}
+      if (seen !== PROMO_CUSTOM.title) setTimeout(openCustomPromo, 5000);
+    }
+    if (OFFRES.length) setTimeout(startPromoCycle, PROMO_FIRST_DELAY_MS);
 
     function onPromoScroll() {
       const doc = document.documentElement;
@@ -1804,12 +1849,17 @@
         startPromoCycle();
       }
     }
-    window.addEventListener("scroll", onPromoScroll, { passive: true });
+    if (OFFRES.length) window.addEventListener("scroll", onPromoScroll, { passive: true });
 
     document.getElementById("promo-close").addEventListener("click", closePromo);
     promoBackdrop.addEventListener("click", (e) => { if (e.target === promoBackdrop) closePromo(); });
     document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !promoBackdrop.hidden) closePromo(); });
-    promoReserveEl.addEventListener("click", () => { closePromo(); jump(currentPromoGo); });
+    promoReserveEl.addEventListener("click", () => {
+      const link = currentPromoLink;
+      closePromo();
+      if (link) followPromoLink(link);
+      else jump(currentPromoGo);
+    });
   }
 
   /* ---------------------------------------------------------------- */

@@ -103,6 +103,12 @@ fichier public `data.generated.js`. Mise en service : exécuter **une seule fois
 - Pas encore fait : relance automatique à 3 jours, versions modifiées par le restaurant, gestion du catalogue
   depuis l'admin.
 
+## Pop-up promo de l'accueil (branché le 28/12/2026)
+- Rubrique admin « Pop-up promo » (public/admin/popup.js, clé `promo_popup` = { active, badge, title, description, button_label, link, until }).
+  Avant cette date, la rubrique enregistrait mais le site ne l'affichait jamais (la fenêtre ne montrait que les `offres`).
+- `script.js` l'affiche sur l'accueil après 5 s, une fois par visite, si `active` est vrai et `until` (inclus, heure de Paris) non dépassé ;
+  la rotation des offres continue ensuite. `link` : page du site (« /… », « /#section ») ou adresse http(s) (nouvel onglet) ; vide = pas de bouton.
+
 ## Tester les formulaires sans prévenir toute l'équipe (ajouté le 27/11/2026)
 - `{ test: true }` + en-tête `Authorization: Bearer <session admin>` sur `POST /api/devis` et `POST /api/demande` (api/_lib/testMode.js) : la copie « restaurant » part seulement à l'admin qui teste, pas de push, devis numéroté `TEST-…` (le compteur DEV n'avance pas). Sans session admin : refusé (403). Supprimer ensuite les lignes TEST dans Supabase.
 
