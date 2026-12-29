@@ -51,6 +51,19 @@
     const changed = () => { ok.checked = false; note(); notify(); };
     ok.addEventListener("change", note);
 
+    // Change l'ordre d'affichage. Les allergènes ne changent pas : la case « vérifié » reste cochée.
+    function move(i, dir) {
+      const j = i + dir;
+      if (j < 0 || j >= rows.length) return;
+      [rows[i], rows[j]] = [rows[j], rows[i]];
+      draw();
+      notify();
+      const row = list.children[j];
+      const same = row.querySelector('[data-move="' + dir + '"]');
+      (same.disabled ? row.querySelector('[data-move="' + -dir + '"]') : same).focus({ preventScroll: true });
+      row.scrollIntoView({ block: "nearest" });
+    }
+
     function draw() {
       list.replaceChildren(...rows.map((r, i) => {
         const row = el("div");
@@ -105,6 +118,20 @@
           changed();
         });
         tags.append(more);
+        const arrows = el("div");
+        arrows.style.cssText = "display:flex; gap:6px; margin-left:auto;";
+        [[-1, "↑", "Monter "], [1, "↓", "Descendre "]].forEach(([dir, sign, verb]) => {
+          const b = el("button", "btn-secondary", sign);
+          b.type = "button";
+          b.dataset.move = dir;
+          b.disabled = i + dir < 0 || i + dir >= rows.length;
+          b.title = verb.trim();
+          b.setAttribute("aria-label", verb + (r.n || "cet ingrédient"));
+          b.style.cssText = "width:44px; height:40px; margin:0; padding:0; font-size:18px; line-height:1;" + (b.disabled ? " opacity:.3; cursor:default;" : "");
+          b.addEventListener("click", () => move(i, dir));
+          arrows.append(b);
+        });
+        tags.append(arrows);
         row.append(top, tags);
         return row;
       }));
