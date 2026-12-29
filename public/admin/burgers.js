@@ -462,8 +462,8 @@
       '<form id="b-item-form">' +
       '<label class="field-label" for="b-name">Nom</label>' +
       '<input class="field" id="b-name" required value="' + esc(item.name) + '">' +
-      '<label class="field-label" for="b-desc">Description</label>' +
-      '<input class="field" id="b-desc" value="' + esc(item.desc) + '">' +
+      '<label class="field-label" for="b-desc">Description (modifiable : cliquez dans le texte)</label>' +
+      '<textarea class="field" id="b-desc" rows="4" data-autosize>' + esc(item.desc) + '</textarea>' +
       '<hr class="divider">' +
       '<label class="field-label" for="b-sur">Prix sur place</label>' +
       '<input class="field" id="b-sur" placeholder="16 €" value="' + esc(item.sur) + '">' +
@@ -548,7 +548,7 @@
       e.preventDefault();
       const newItem = {
         name: document.getElementById("b-name").value.trim(),
-        desc: document.getElementById("b-desc").value.trim(),
+        desc: document.getElementById("b-desc").value.replace(/\s+/g, " ").trim(),
         sur: document.getElementById("b-sur").value.trim(),
         emp: document.getElementById("b-emp").value.trim(),
         ...readIngredients(),

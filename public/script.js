@@ -514,25 +514,35 @@
   /* ---------------------------------------------------------------- */
   /* Burgers carousel                                                   */
   /* ---------------------------------------------------------------- */
-  // Ingrédients à la suite sous la description, séparés par des points-virgules, avec un pictogramme par allergène (allergenes.js).
-  // Les allergènes ne sortent que vérifiés par le restaurant (allergOk).
-  function ingredientLine(item) {
+  // Ingrédients à la suite sous la description, séparés par des points-virgules ; les pictogrammes d'allergènes (allergenes.js)
+  // sont regroupés à la fin : « Allergènes présents dans ce burger / ce plat… ». Ils ne sortent que vérifiés par le restaurant (allergOk).
+  function ingredientLine(item, quoi) {
     const list = (Array.isArray(item.ingredients) ? item.ingredients : []).filter((r) => r && r.n);
     if (!list.length) return null;
     const ok = item.allergOk === true;
-    const icon = (a, size, deco) => (window.allergenIcon ? window.allergenIcon(a, size, deco) : "");
-    const of = (r) => (ok && Array.isArray(r.a) ? r.a : []);
-    const all = [...new Set(list.flatMap(of))];
+    const all = ok ? [...new Set(list.flatMap((r) => (Array.isArray(r.a) ? r.a : [])))] : [];
     const wrap = el("div", { "data-ingredients": "" });
-    wrap.appendChild(el("p", { style: "font-size:13px; line-height:2.05; color:var(--text-body); margin:0;" },
-      "<strong>Ingrédients :</strong> " + list.map((r, i) => {
-        const pics = of(r).map((a) => icon(a, 24) || "(" + esc(a) + ")").join("&nbsp;");
-        return esc(r.n) + `<span style="white-space:nowrap;">${pics ? "&nbsp;" + pics : ""}${i < list.length - 1 ? "&nbsp;;" : ""}</span>`;
-      }).join(" ")));
-    wrap.appendChild(el("p", { style: "display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px; font-size:11.5px; line-height:1.6; color:var(--text-muted); margin:6px 0 0;" },
-      "<span>Allergènes :" + (ok ? (all.length ? "" : " aucun déclaré") : " renseignez-vous auprès de l'équipe") + "</span>" +
-      all.map((a) => `<span style="display:inline-flex; align-items:center; gap:4px; white-space:nowrap;">${icon(a, 20, true)}${esc(a)}</span>`).join("")));
+    wrap.appendChild(el("p", { style: "font-size:13px; line-height:1.55; color:var(--text-body); margin:0;" },
+      "<strong>Ingrédients :</strong> " + list.map((r) => esc(r.n)).join("&nbsp;; ")));
+    const small = "font-size:12px; line-height:1.5; color:var(--text-muted); margin:10px 0 0;";
+    if (!all.length) {
+      wrap.appendChild(el("p", { style: small }, ok ? "Aucun allergène déclaré dans " + quoi + "." : "Allergènes : renseignez-vous auprès de l'équipe."));
+      return wrap;
+    }
+    wrap.appendChild(el("p", { style: small }, "<strong>Allergènes présents dans " + quoi + "&nbsp;:</strong>"));
+    wrap.appendChild(el("p", { style: "display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; font-size:12px; color:var(--text-muted); margin:6px 0 0;" },
+      all.map((a) => `<span style="display:inline-flex; align-items:center; gap:5px; white-space:nowrap;">${window.allergenIcon ? window.allergenIcon(a, 24, true) : ""}${esc(a)}</span>`).join("")));
     return wrap;
+  }
+
+  // Mot employé dans « Allergènes présents dans … », d'après le titre du groupe de la carte.
+  function typeDePlat(titre) {
+    const t = String(titre || "").trim();
+    if (/^(nos )?(desserts?|glaces?)\b/i.test(t)) return "ce dessert";
+    if (/^(nos )?salades?\b/i.test(t)) return "cette salade";
+    if (/^(nos )?(vins?|boissons?|cocktails?|bières?|apéritifs?|sans alcool)(\s|$)/i.test(t)) return "cette boisson";
+    if (/^suppléments?\s/i.test(t)) return "ce supplément";
+    return "ce plat";
   }
 
   function renderBurgers() {
@@ -605,7 +615,7 @@
       photo.appendChild(tags);
       card.appendChild(photo);
       card.appendChild(el("span", { "data-b-name": "", style: "align-self:flex-start; font-family:var(--font-heading); font-weight:700; font-size:17px; line-height:1.2; color:var(--color-secondary); background:linear-gradient(115deg,#2E8F7C 0%,var(--green-700) 40%,var(--color-primary) 100%); box-shadow:inset 0 1px 0 rgba(237,224,211,.28), 0 5px 14px rgba(14,70,61,.2); padding:7px 15px; border-radius:var(--radius-badge);" }, esc(b.name)));
-      const cells = ingredientLine(b);
+      const cells = ingredientLine(b, "ce burger");
       card.appendChild(el("p", { "data-b-desc": "", style: "font-size:13.5px; line-height:1.55; color:var(--text-muted); margin:0;" + (cells ? "" : " flex:1;") }, esc(b.desc)));
       if (cells) { cells.style.flex = "1"; card.appendChild(cells); }
       const actions = el("div", { style: "display:flex; flex-wrap:wrap; gap:9px;" });
@@ -1054,7 +1064,7 @@
         if (item.price) line.appendChild(el("span", { style: "font-family:var(--font-heading); font-weight:700; font-size:15px; color:var(--color-accent); background:rgba(181,101,29,.1); padding:5px 13px; border-radius:var(--radius-badge); white-space:nowrap;" }, esc(stripEuro(item.price))));
         row.appendChild(line);
         row.appendChild(el("div", { style: "font-size:14px; line-height:1.55; color:var(--text-muted); margin-top:9px; min-height:22px;" }, esc(item.desc || "")));
-        const cells = ingredientLine(item);
+        const cells = ingredientLine(item, typeDePlat(group.title));
         if (cells) { cells.style.marginTop = "12px"; row.appendChild(cells); }
         grid.appendChild(row);
       });

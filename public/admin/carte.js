@@ -557,8 +557,8 @@
       '<form id="ci-form">' +
       '<label class="field-label" for="ci-name">Nom</label>' +
       '<input class="field" id="ci-name" required value="' + esc(item.name) + '">' +
-      '<label class="field-label" for="ci-desc">Description</label>' +
-      '<input class="field" id="ci-desc" value="' + esc(item.desc || "") + '">' +
+      '<label class="field-label" for="ci-desc">Description (modifiable : cliquez dans le texte)</label>' +
+      '<textarea class="field" id="ci-desc" rows="4" data-autosize>' + esc(item.desc || "") + '</textarea>' +
       '<label class="field-label" for="ci-price">Prix</label>' +
       '<input class="field" id="ci-price" placeholder="16 €" value="' + esc(item.price || "") + '">' +
       '<button type="submit" class="btn-primary" id="ci-save"' + (state.saving ? " disabled" : "") + ">" +
@@ -619,7 +619,7 @@
       e.preventDefault();
       const newItem = {
         name: document.getElementById("ci-name").value.trim(),
-        desc: document.getElementById("ci-desc").value.trim(),
+        desc: document.getElementById("ci-desc").value.replace(/\s+/g, " ").trim(),
         price: document.getElementById("ci-price").value.trim(),
         ...readIngredients(),
       };

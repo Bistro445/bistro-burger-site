@@ -123,7 +123,7 @@ a:not(.btn):hover { color: var(--green-700); }
 [data-b-price2] { animation: bbFloatB 5.4s ease-in-out infinite .4s; will-change: transform; }
 [data-burger-card]:hover [data-b-price], [data-burger-card]:hover [data-b-price2] { animation-duration: 2.4s; }
 [data-b-name], [data-b-price], [data-b-price2], [data-b-desc] { transition: background .25s ease, color .25s ease, border-color .25s ease; }
-[data-burger-card]:hover [data-b-desc] { color: rgba(237,224,211,.92) !important; }
+[data-burger-card]:hover [data-ingredients] p, [data-burger-card]:hover [data-b-desc] { color: rgba(237,224,211,.92) !important; }
 [data-burger-card]:hover [data-b-name] { background: linear-gradient(115deg,#FFFBF6 0%,var(--cream-500) 45%,#D9C7B3 100%) !important; color: var(--color-primary) !important; }
 [data-burger-card]:hover [data-b-price] { background: linear-gradient(115deg,#FFFBF6 0%,var(--cream-500) 45%,#D9C7B3 100%) !important; color: var(--color-primary) !important; }
 [data-burger-card]:hover [data-b-price2] { background: linear-gradient(115deg,#3AA48E 0%,#2E8F7C 45%,var(--green-700) 100%) !important; color: #FFFFFF !important; }

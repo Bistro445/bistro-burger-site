@@ -16,6 +16,16 @@
     const original = input.value.trim(); // la fiche d'origine reste la source, même après avoir choisi une proposition
     let proposed = [];
 
+    // Description sur plusieurs lignes (burgers, carte) : le champ grandit avec le texte, qui reste un seul paragraphe.
+    if (input.dataset.autosize !== undefined) {
+      const fit = () => { input.style.height = "auto"; input.style.height = input.scrollHeight + 4 + "px"; };
+      input.style.resize = "vertical";
+      input.style.lineHeight = "1.5";
+      input.addEventListener("input", fit);
+      input.addEventListener("keydown", (e) => { if (e.key === "Enter") e.preventDefault(); });
+      fit();
+    }
+
     const box = el("div");
     box.style.cssText = "margin:12px 0 4px; padding:14px; border:1px solid rgba(27,109,95,.25); border-radius:12px;";
     const label = el("label", "field-label", "Précisions pour l'IA (facultatif)");
@@ -40,7 +50,7 @@
     function use(text) {
       input.value = text;
       input.dispatchEvent(new Event("input", { bubbles: true }));
-      status.textContent = "Texte placé dans « Description ». Vérifiez-le, puis cliquez sur « Enregistrer ».";
+      status.textContent = "Texte placé dans « Description » : vous pouvez le modifier, puis cliquez sur « Enregistrer ».";
     }
 
     function card(text, note, action) {

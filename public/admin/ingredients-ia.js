@@ -23,7 +23,7 @@
     const btn = el("button", "btn-secondary", "✨ Proposer les ingrédients et allergènes");
     btn.type = "button";
     btn.style.marginTop = "10px";
-    const status = el("p", "dashboard-note", "L'IA part de votre description. Sur le site, la liste s'affiche sous la description, avec un pictogramme par allergène.");
+    const status = el("p", "dashboard-note", "L'IA part de votre description. Sur le site, la liste s'affiche sous la description, puis les pictogrammes des allergènes à la fin.");
     status.setAttribute("role", "status");
     const list = el("div");
     const add = el("button", "btn-secondary", "+ Ajouter un ingrédient");
