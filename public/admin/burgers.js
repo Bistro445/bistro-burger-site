@@ -108,6 +108,7 @@
 
     document.getElementById("b-back-menu").addEventListener("click", () => window.adminShowDashboard());
     document.getElementById("b-add-cat").addEventListener("click", addCategory);
+    if (window.fichesAutoButton) window.fichesAutoButton({ key: "burgers", data: state.data, container, before: container.querySelector(".list"), onBack: () => window.BurgersEditor.open() });
     if (state.deletedCategories.length > 0) {
       document.getElementById("b-restore-cats").addEventListener("click", restoreCategories);
     }

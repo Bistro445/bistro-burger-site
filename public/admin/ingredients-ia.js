@@ -175,6 +175,9 @@
 
     draw();
     return {
+      // Pour fiches-auto.js : contenu brut (avec les « ? ») et allergènes encore à vérifier.
+      raw: () => ({ ingredients: rows.map((r) => ({ n: r.n, a: r.a, v: r.v })), allergOk: ok.checked }),
+      pending: () => rows.filter((r) => r.n.trim() && r.v.length).map((r) => r.n.trim() + " : " + r.v.join(", ")),
       read() {
         const clean = rows.map((r) => ({ n: r.n.replace(/\s+/g, " ").trim(), a: r.a, v: r.v })).filter((r) => r.n);
         if (!clean.length) return {};

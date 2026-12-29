@@ -12,7 +12,7 @@
 
   // input : champ Description ; getName : nom du plat ; rubrique : catégorie de la carte ; getIngredients : liste des ingrédients
   // affichée à part (burgers, carte, burger du moment) → mode présentation ; plat : true pour le plat du jour.
-  window.attachFicheIA = ({ input, getName, rubrique, getIngredients, plat, exemple }) => {
+  window.attachFicheIA = ({ input, getName, rubrique, getIngredients, plat, exemple, initial }) => {
     const original = input.value.trim(); // la fiche d'origine reste la source, même après avoir choisi une proposition
     let proposed = [];
 
@@ -68,6 +68,20 @@
       return b;
     }
 
+    function show(list, previous) {
+      results.replaceChildren(
+        ...list.map((p) => card(p.text, p.manque.length ? "À vérifier, semble oublié : " + p.manque.join(", ") : "", () => use(p.text))),
+        ...(previous ? [card("↺ Remettre : " + previous, "", () => use(previous))] : [])
+      );
+    }
+    // Propositions déjà préparées (fiches-auto.js).
+    if (initial && initial.length) {
+      proposed = initial.slice();
+      show(initial.map((text) => ({ text, manque: [] })), original);
+      status.textContent = "Cliquez sur un texte pour l'utiliser. Vous pouvez ensuite le corriger.";
+      btn.textContent = "✨ Autres propositions";
+    }
+
     btn.addEventListener("click", async () => {
       const current = input.value.trim();
       const previous = proposed.includes(current) ? original : current;
@@ -87,10 +101,7 @@
         if (!res.ok) throw new Error(json.error || "L'IA n'a pas répondu. Réessayez dans une minute.");
         const list = json.list.map((p) => (typeof p === "string" ? { text: p, manque: [] } : p));
         proposed = proposed.concat(list.map((p) => p.text));
-        results.replaceChildren(
-          ...list.map((p) => card(p.text, p.manque.length ? "À vérifier, semble oublié : " + p.manque.join(", ") : "", () => use(p.text))),
-          ...(previous ? [card("↺ Remettre : " + previous, "", () => use(previous))] : [])
-        );
+        show(list, previous);
         status.textContent = json.premium
           ? "Rédigé avec le modèle premium. Cliquez sur un texte pour l'utiliser."
           : "Rédigé avec le modèle standard (premium non disponible" + (json.reason ? " : " + json.reason : "") + ") Cliquez sur un texte pour l'utiliser.";

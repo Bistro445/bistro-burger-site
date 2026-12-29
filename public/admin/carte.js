@@ -154,6 +154,7 @@
       });
     });
     document.getElementById("c-add-cat").addEventListener("click", addCategory);
+    if (window.fichesAutoButton) window.fichesAutoButton({ key: "cartes", data: state.data, container, before: container.querySelector(".list"), onBack: () => window.CarteEditor.open() });
     if (restorableCatsCount > 0) {
       document.getElementById("c-restore-cats").addEventListener("click", restoreCategories);
     }
