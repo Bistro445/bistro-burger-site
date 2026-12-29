@@ -128,7 +128,7 @@
         const res = await fetch("/api/admin/fiche-ia", {
           method: "POST",
           headers: Object.assign({ "Content-Type": "application/json" }, headers),
-          body: JSON.stringify({ mode: "ingredients", nom: getName(), rubrique, desc: descInput.value, precisions: facts ? facts.value : "" }),
+          body: JSON.stringify({ mode: "ingredients", nom: getName(), rubrique, desc: descInput.value, ingredients: rows.map((r) => r.n.trim()).filter(Boolean).join(", "), precisions: facts ? facts.value : "" }),
         });
         const json = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(json.error || "L'IA n'a pas répondu. Réessayez dans une minute.");

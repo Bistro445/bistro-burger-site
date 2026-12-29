@@ -598,6 +598,7 @@
         input: document.getElementById("ci-desc"),
         getName: () => document.getElementById("ci-name").value,
         rubrique: state.catName + ", " + group.title,
+        getIngredients: () => (readIngredients().ingredients || []).map((r) => r.n).join(", "),
       });
     }
     ingredientsBox = window.attachIngredients({

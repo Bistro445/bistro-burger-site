@@ -230,6 +230,10 @@ fichier public `data.generated.js`. Mise en service : exécuter **une seule fois
   automatique sur les modèles gratuits, l'admin affiche lequel a servi. Seules sources : la fiche + le champ « Précisions » (pas de
   recherche web). Mots et chiffres absents de la fiche refusés ; ingrédient oublié signalé. Rien n'est publié avant « Enregistrer ».
 
+- **Présentation plutôt que liste (29/12/2026, demande du restaurant)** : pour les burgers, la carte et le burger du moment (`presentation: true`),
+  l'IA présente et embellit le plat sans réciter les ingrédients (affichés dessous) ; quelques mots flatteurs admis, mais aliment, cuisson, origine
+  ou « maison » absents de la fiche refusés (`invented`). Si la liste d'ingrédients est vide, le texte doit encore tous les citer (allergies).
+  Offres et plat du jour gardent leurs règles strictes.
 - **Ingrédients et allergènes (28/12/2026)** : bloc « Ingrédients et allergènes » dans chaque fiche burger / plat (public/admin/ingredients-ia.js ;
   serveur : fiche-ia.js, `mode: "ingredients"`, complété par le filet api/_lib/allergenes.js). Champs de la fiche : `ingredients` = [{ n, a, v }]
   (nom, allergènes présents, à vérifier) et `allergOk`. **Le site n'affiche les allergènes que si `allergOk` est vrai** (case cochée par le

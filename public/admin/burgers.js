@@ -517,6 +517,7 @@
         input: document.getElementById("b-desc"),
         getName: () => document.getElementById("b-name").value,
         rubrique: "Burgers, " + cat.title,
+        getIngredients: () => (readIngredients().ingredients || []).map((r) => r.n).join(", "),
       });
     }
     ingredientsBox = window.attachIngredients({

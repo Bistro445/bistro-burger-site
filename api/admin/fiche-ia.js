@@ -47,6 +47,41 @@ const SYSTEM = [
 ].join("\n");
 const KEYS = ["courte", "moyenne", "complete"];
 
+// Mode « présentation » (29/12/2026, demande du restaurant) : burgers, carte et burger du moment. Le texte met le plat en valeur au
+// lieu de réciter les ingrédients, affichés juste dessous. Sans liste d'ingrédients remplie, la description reste la seule information
+// du client (allergies) : le texte doit alors tous les citer.
+const presentationSystem = (hasList) => [
+  "Tu écris les présentations de la carte de Bistro Burger, un restaurant de Gardanne. Le texte donne envie et fait comprendre l'esprit du plat.",
+  "",
+  hasList
+    ? "La liste complète des ingrédients est affichée juste en dessous de ton texte : ne la récite pas. Appuie-toi sur un à trois éléments qui font le caractère du plat, et raconte ce qu'ils apportent : contraste, équilibre, texture, place de la sauce."
+    : "Aucune liste d'ingrédients n'est affichée ailleurs : cite TOUS ceux de la fiche, fondus dans une présentation agréable plutôt qu'en énumération.",
+  "Ton chaleureux et appétissant, une ou deux phrases qui coulent, vocabulaire concret et varié. Un seul adjectif flatteur au plus par proposition.",
+  "Les trois propositions ont des angles différents : le caractère du plat, le jeu des textures et des saveurs, le moment ou l'envie auxquels il répond.",
+  "",
+  "Seules sources autorisées : la fiche fournie. Embellir, ce n'est pas inventer :",
+  "- aucun ingrédient, accompagnement, mode de cuisson, origine, label, allergène, quantité ni histoire du plat qui ne soit pas dans la fiche ;",
+  "- « maison », « artisanal », « frais », « local », « bio » : seulement si la fiche le dit, et seulement pour l'élément concerné ;",
+  "- pas de superlatif ni de promesse (le meilleur, unique, incontournable, inoubliable), pas de « nous » ni « vous », pas de question,",
+  "  de point d'exclamation, d'emoji ni de prix. Ne commence pas par le nom du plat.",
+  "- Pour une boisson ou un produit simple, reste bref et sobre.",
+  "Français correct et naturel.",
+  "",
+  "Trois propositions : « courte » (110 caractères au plus), « moyenne » (170 au plus), « complete » (" + (MAX_CHARS - 20) + " au plus).",
+  'Réponds uniquement avec un objet JSON : {"courte": "…", "moyenne": "…", "complete": "…"}.',
+].join("\n");
+// Mots flatteurs admis dans une présentation (refusés dans les descriptions strictes : offres).
+const FLATTEUR = /^(g[ée]n[ée]reu|savoureu|gourmand|d[ée]licieu|succulent|raffin|r[ée]gal)/i;
+const SUPERLATIF = /\b(meilleure?s?|uniques?|inoubliables?|in[ée]galables?|parfaite?s?)\b/i;
+// Aliments et cuissons refusés s'ils ne sont pas dans la fiche : le client croirait les trouver dans son assiette.
+const ALIMENT = /\b(salades?|roquette|iceberg|laitue|tomates?|oignons?|echalotes?|cornichons?|pickles|avocat|champignons?|truffes?|cepes?|olives?|poivrons?|poivre|piments?|epices?|epicee?s?|herbes?|persil|basilic|ail|citron|miel|barbecue|ketchup|bacon|lard|jambon|chorizo|poulet|boeuf|porc|canard|agneau|veau|frites?|pommes? de terre|riz|legumes?|caramel|chocolat|vanille|fraises?|fruits? rouges?|chantilly|grille(?:e?s?)|rotie?s?|fumee?s?|confite?s?|marinee?s?|mijotee?s?|caramelisee?s?|braisee?s?|flambee?s?|snackee?s?|smashee?s?|panee?s?|frite?s?|toastee?s?)\b/g;
+function invented(text, source) {
+  const t = flat(text);
+  if ((t.match(ALIMENT) || []).some((w) => !source.includes(w.slice(0, Math.max(3, w.length - 2))))) return true;
+  const known = allergenesDe(source).a;
+  return allergenesDe(t).a.some((a) => !known.includes(a));
+}
+
 // Mots refusés, sauf s'ils figurent dans la fiche écrite par le restaurant.
 const BANNED = /maison|artisana|\bfra[iî]ch?e?s?\b|\bloca(?:l|le|les|ux)\b|\bbio\b|de saison|allerg|g[ée]n[ée]reu|savoureu|gourmand|d[ée]licieu|succulent|raffin|r[ée]gal|incontournable|laissez-vous|proven[cç]al|fran[cç]ais|\bAOP\b|\bIGP\b|halal|sans gluten|\bvous\b|\bnous\b|!|\?|€|\d+/gi;
 
@@ -62,27 +97,29 @@ function missingIngredients(desc, text) {
   });
 }
 
-function toList(text, fiche) {
+function toList(text, fiche, presentation) {
   const raw = String(text || "");
   const a = raw.indexOf("{"), b = raw.lastIndexOf("}");
   let out;
   try { out = JSON.parse(raw.slice(a, b + 1)); } catch { return []; }
-  const source = flat([fiche.nom, fiche.rubrique, fiche.desc, fiche.precisions].join(" "));
+  const source = flat([fiche.nom, fiche.rubrique, fiche.desc, fiche.ingredients, fiche.precisions].join(" "));
   const seen = new Set();
   return KEYS.map((k) => String((out && out[k]) || "").replace(/^["«\s]+|["»\s]+$/g, "").replace(/\s+/g, " ").trim())
     .filter((t) => {
       if (t.length < 10 || t.length > MAX_CHARS + 40 || seen.has(t)) return false;
       seen.add(t);
-      return !(t.match(BANNED) || []).some((w) => !source.includes(flat(w)));
+      if (presentation && (SUPERLATIF.test(t) || invented(t, source))) return false;
+      return !(t.match(BANNED) || []).some((w) => !source.includes(flat(w)) && !(presentation && FLATTEUR.test(w)));
     })
-    .map((t) => ({ text: t, manque: missingIngredients(fiche.desc, t) }));
+    // Présentation avec liste d'ingrédients affichée dessous : ne pas tout citer est voulu.
+    .map((t) => ({ text: t, manque: presentation && fiche.ingredients ? [] : missingIngredients(fiche.desc, t) }));
 }
 
 // ---- Mode « ingredients » (28/12/2026, public/admin/ingredients-ia.js) : liste proposée, vérifiée par le restaurant avant affichage.
 const INGREDIENTS_SYSTEM = [
   "Tu établis la liste des ingrédients d'un plat de Bistro Burger, un restaurant de Gardanne, avec leurs allergènes.",
   "Des clients allergiques s'y fieront après vérification par le restaurant : sois exact et prudent.",
-  "- Reprends TOUS les ingrédients de la fiche (nom, description, précisions), un par élément, dans l'ordre où on les rencontre.",
+  "- Reprends TOUS les ingrédients de la fiche (nom, description, liste actuelle, précisions), un par élément, dans l'ordre où on les rencontre.",
   "- N'ajoute aucun ingrédient absent de la fiche et ne décompose pas une préparation : « sauce tartare maison » reste un seul élément.",
   "- Nom court avec les mots de la fiche (« Double cheddar », « Compotée d'oignons maison »), majuscule au début, sans quantité pour x personnes ni prix.",
   "- « presents » : allergènes contenus à coup sûr dans cet ingrédient par nature (cheddar : Lait ; pain : Gluten).",
@@ -95,7 +132,7 @@ function toIngredients(text, fiche) {
   const raw = String(text || "");
   let out;
   try { out = JSON.parse(raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1)); } catch { return null; }
-  const source = flat([fiche.nom, fiche.desc, fiche.precisions].join(" "));
+  const source = flat([fiche.nom, fiche.desc, fiche.ingredients, fiche.precisions].join(" "));
   const seen = new Set();
   const items = (Array.isArray(out && out.ingredients) ? out.ingredients : []).map((x) => {
     const n = String((x && x.nom) || "").replace(/\s+/g, " ").trim().slice(0, 80);
@@ -106,7 +143,7 @@ function toIngredients(text, fiche) {
     seen.add(flat(n));
     return words.every((w) => source.includes(w.slice(0, Math.max(3, Math.min(5, w.length - 1))))); // rien qui ne soit pas dans la fiche
   }).slice(0, 30);
-  return items.length ? { items, manque: missingIngredients(fiche.desc, items.map((i) => i.n).join(", ")) } : null;
+  return items.length ? { items, manque: missingIngredients(fiche.ingredients || fiche.desc, items.map((i) => i.n).join(", ")) } : null;
 }
 
 async function askGemini(key, model, userMsg, system) {
@@ -152,9 +189,9 @@ module.exports = async (req, res) => {
 
   const body = typeof req.body === "string" ? (() => { try { return JSON.parse(req.body); } catch { return {}; } })() : req.body || {};
   const read = (v, n) => String(v || "").replace(/\s+/g, " ").trim().slice(0, n);
-  const fiche = { nom: read(body.nom, 120), rubrique: read(body.rubrique, 120), desc: read(body.desc, 500), precisions: read(body.precisions, 600) };
+  const fiche = { nom: read(body.nom, 120), rubrique: read(body.rubrique, 120), desc: read(body.desc, 500), ingredients: read(body.ingredients, 900), precisions: read(body.precisions, 600) };
   if (fiche.nom.length < 2) { res.status(400).json({ error: "Écrivez d'abord le nom du plat." }); return; }
-  if ((fiche.desc + fiche.precisions).length < 5) {
+  if ((fiche.desc + fiche.ingredients + fiche.precisions).length < 5) {
     res.status(400).json({ error: "Indiquez d'abord les ingrédients (dans « Description » ou « Précisions ») : l'IA n'invente rien." });
     return;
   }
@@ -163,11 +200,14 @@ module.exports = async (req, res) => {
   if (tooMany(user.id)) { res.status(429).json({ error: "Beaucoup de demandes cette heure-ci. Réessayez un peu plus tard." }); return; }
 
   const ingredients = body.mode === "ingredients";
+  const presentation = !ingredients && body.presentation === true;
+  const system = ingredients ? INGREDIENTS_SYSTEM : presentation ? presentationSystem(!!fiche.ingredients) : SYSTEM;
   const avoid = (Array.isArray(body.avoid) ? body.avoid : []).map((s) => read(s, 300)).filter(Boolean).slice(0, 6);
   const userMsg = [
     "Nom : " + fiche.nom,
     "Rubrique : " + (fiche.rubrique || "non précisée"),
     "Description actuelle : " + (fiche.desc || "aucune"),
+    ...(fiche.ingredients ? ["Liste d'ingrédients : " + fiche.ingredients] : []),
     "Précisions du restaurant : " + (fiche.precisions || "aucune"),
   ].join("\n") + (avoid.length ? "\n\nPropose d'autres tournures que celles-ci :\n- " + avoid.join("\n- ") : "");
 
@@ -175,7 +215,7 @@ module.exports = async (req, res) => {
   const tried = []; // réponse de Google pour chaque modèle, affichée à l'admin en cas d'échec complet
   for (const model of MODELS) {
     let out;
-    try { out = await askGemini(key, model, userMsg, ingredients ? INGREDIENTS_SYSTEM : SYSTEM); } catch (e) {
+    try { out = await askGemini(key, model, userMsg, system); } catch (e) {
       console.error("[fiche-ia] " + model + " injoignable : " + e.message);
       out = { status: 0 };
     }
@@ -186,7 +226,7 @@ module.exports = async (req, res) => {
         res.status(200).json(Object.assign(found, { premium: isPremium(model), model, reason }));
         return;
       }
-      const list = ingredients ? [] : toList(out.text, fiche);
+      const list = ingredients ? [] : toList(out.text, fiche, presentation);
       if (list.length) {
         res.status(200).json({ list, premium: isPremium(model), model, reason });
         return;

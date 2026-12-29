@@ -278,7 +278,7 @@
       window.attachFicheIA({
         input: document.getElementById("bdm-f-desc"),
         getName: () => document.getElementById("bdm-f-name").value,
-        getSource: () => document.getElementById("bdm-f-ingredients").value,
+        getIngredients: () => document.getElementById("bdm-f-ingredients").value,
         rubrique: "Burger du moment",
       });
     }
